@@ -3021,6 +3021,54 @@ def consume_assistant_quota(uid: str) -> int:
     return bump(db.transaction())
 
 
+_AI_GENERATE_DAILY_LIMIT = int(os.getenv("AI_GENERATE_DAILY_LIMIT", "30"))
+
+
+class GenerateLimitError(Exception):
+    pass
+
+
+def consume_generate_quota(uid: str) -> int:
+    """AIメモ・AIマインドマップの今日の利用回数を1増やし、残りを返す。上限を超えていればAssistantLimitError。"""
+    from google.cloud import firestore as gcf
+
+    db = get_firestore_client()
+    ref = db.collection("users").document(uid)
+    today = datetime.now(_JST).strftime("%Y-%m-%d")
+
+    @gcf.transactional
+    def bump(transaction):
+        snap = ref.get(transaction=transaction)
+        user_data = (snap.to_dict() or {}) if snap.exists else {}
+        usage = user_data.get("ai_generate_usage")
+        count = usage.get("count", 0) if isinstance(usage, dict) and usage.get("date") == today else 0
+        if count >= _AI_GENERATE_DAILY_LIMIT:
+            raise GenerateLimitError()
+        transaction.set(ref, {"ai_generate_usage": {"date": today, "count": count + 1}}, merge=True)
+        return _AI_GENERATE_DAILY_LIMIT - count - 1
+
+    return bump(db.transaction())
+
+
+def _check_ai_generate_access():
+    """ログイン済みで、今日の回数が残っているかを確かめる。通れなければ(レスポンス)を返す。"""
+    uid, err = verify_firebase_id_token()
+    if err:
+        return err
+    try:
+        consume_generate_quota(uid)
+    except GenerateLimitError:
+        return (
+            jsonify(error=f"AIメモ・AIマインドマップは1日{_AI_GENERATE_DAILY_LIMIT}回までです。明日また使えます。"),
+            429,
+            {"Cache-Control": "no-store"},
+        )
+    except Exception:
+        app.logger.exception("AI生成の回数確認に失敗しました。")
+        return jsonify(error="回数の確認に失敗しました。時間をおいて試してください。"), 503, {"Cache-Control": "no-store"}
+    return None
+
+
 # ── いらないメモの調査 ──
 # 消してよさそうなメモを理由つきで挙げるだけ。消すかどうかは利用者が決める。
 # 鍵付き・ピン留め・マインドマップと同期中・子メモを持つメモは候補にしない
@@ -3524,6 +3572,9 @@ def api_assistant():
 
 @app.post("/api/ai-note")
 def api_ai_note():
+    denied = _check_ai_generate_access()
+    if denied:
+        return denied
     try:
         prompt, image_part = get_ai_input_from_request()
     except ValueError as e:
@@ -3545,14 +3596,18 @@ def api_ai_note():
             lines = raw.splitlines()
             raw = "\n".join(lines[1:-1] if lines[-1].startswith("```") else lines[1:])
         tree = json.loads(raw)
-    except Exception as e:
-        return jsonify(error=str(e)), 502
+    except Exception:
+        app.logger.exception("AI生成に失敗しました。")
+        return jsonify(error="AIの生成に失敗しました。時間をおいて試してください。"), 502
 
     return jsonify(tree=tree)
 
 
 @app.post("/api/ai-mindmap")
 def api_ai_mindmap():
+    denied = _check_ai_generate_access()
+    if denied:
+        return denied
     try:
         prompt, image_part = get_ai_input_from_request()
     except ValueError as e:
@@ -3574,8 +3629,9 @@ def api_ai_mindmap():
             lines = raw.splitlines()
             raw = "\n".join(lines[1:-1] if lines[-1].startswith("```") else lines[1:])
         tree = normalize_ai_mindmap_tree(json.loads(raw))
-    except Exception as e:
-        return jsonify(error=str(e)), 502
+    except Exception:
+        app.logger.exception("AI生成に失敗しました。")
+        return jsonify(error="AIの生成に失敗しました。時間をおいて試してください。"), 502
 
     return jsonify(tree=tree)
 

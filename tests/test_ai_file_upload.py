@@ -129,6 +129,11 @@ class AiFileApiTests(unittest.TestCase):
     def setUp(self):
         app_module.app.config.update(TESTING=True)
         self.client = app_module.app.test_client()
+        # ログインと回数の確認は通った状態にする（確認そのものは AiGenerateAccessTests で試す）
+        for name, value in (("verify_firebase_id_token", ("u", None)), ("consume_generate_quota", 29)):
+            patcher = patch.object(app_module, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     @staticmethod
     def _mock_client(tree):
@@ -304,6 +309,46 @@ class AiFileApiTests(unittest.TestCase):
         self.assertIn("お問い合わせフォーム", html)
         self.assertIn('href="https://docs.google.com/forms/d/e/1FAIpQLSePfOxSZwYoGcL7csdt1RbLY4eQ9gdu6ePqcgZ96xTxZj8GXA/viewform?usp=publish-editor"', html)
         self.assertNotIn("github.com/u-shin16/memo-app", html)
+
+
+class AiGenerateAccessTests(unittest.TestCase):
+    """AIメモ・AIマインドマップは、ログイン必須で、1日の回数に上限がある。"""
+
+    PATHS = ("/api/ai-note", "/api/ai-mindmap")
+
+    def setUp(self):
+        app_module.app.config.update(TESTING=True)
+        self.client = app_module.app.test_client()
+
+    def test_requires_login(self):
+        client = Mock()
+        with patch.object(app_module, "create_gemini_client", return_value=client):
+            for path in self.PATHS:
+                response = self.client.post(path, json={"prompt": "学習計画"})
+                self.assertEqual(response.status_code, 401, path)
+        client.models.generate_content.assert_not_called()
+
+    def test_stops_when_daily_limit_reached(self):
+        client = Mock()
+        with patch.object(app_module, "verify_firebase_id_token", return_value=("u", None)), \
+             patch.object(app_module, "consume_generate_quota", side_effect=app_module.GenerateLimitError()), \
+             patch.object(app_module, "create_gemini_client", return_value=client):
+            for path in self.PATHS:
+                response = self.client.post(path, json={"prompt": "学習計画"})
+                self.assertEqual(response.status_code, 429, path)
+                self.assertIn("30回", response.get_json()["error"])
+        client.models.generate_content.assert_not_called()
+
+    def test_model_error_is_not_leaked(self):
+        client = Mock()
+        client.models.generate_content.side_effect = RuntimeError("secret-internal-detail")
+        with patch.object(app_module, "verify_firebase_id_token", return_value=("u", None)), \
+             patch.object(app_module, "consume_generate_quota", return_value=1), \
+             patch.object(app_module, "create_gemini_client", return_value=client):
+            for path in self.PATHS:
+                response = self.client.post(path, json={"prompt": "学習計画"})
+                self.assertEqual(response.status_code, 502, path)
+                self.assertNotIn("secret-internal-detail", response.get_data(as_text=True))
 
 
 if __name__ == "__main__":

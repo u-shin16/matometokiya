@@ -8372,6 +8372,13 @@ function prepareAiRequest(promptInput, fileInput, errorElement) {
 // HTMLのエラーページが返ってくる。そのままres.json()すると
 // 「Unexpected token '<'」という利用者に意味の分からない文言になるため、
 // 読めなかった場合は状況に応じた日本語のメッセージへ置き換える。
+async function withAiAuth(fetchOptions) {
+  const user = auth?.currentUser;
+  if (!user) throw new Error("ログインし直してください。");
+  const idToken = await user.getIdToken();
+  return { ...fetchOptions, headers: { ...(fetchOptions.headers || {}), Authorization: `Bearer ${idToken}` } };
+}
+
 async function readAiResponse(res) {
   try {
     return await res.json();
@@ -9331,7 +9338,7 @@ async function generateNoteWithAI() {
   btn.querySelector(".btn-label").textContent = "生成中...";
   if (errEl) errEl.hidden = true;
   try {
-    const res = await fetch("/api/ai-note", requestData.fetchOptions);
+    const res = await fetch("/api/ai-note", await withAiAuth(requestData.fetchOptions));
     const json = await readAiResponse(res);
     if (!res.ok) throw new Error(json.error || "生成に失敗しました");
     const tree = json.tree;
@@ -10172,7 +10179,7 @@ async function generateMindMapWithAI() {
   btn.querySelector(".btn-label").textContent = "生成中...";
   if (errEl) errEl.hidden = true;
   try {
-    const res = await fetch("/api/ai-mindmap", requestData.fetchOptions);
+    const res = await fetch("/api/ai-mindmap", await withAiAuth(requestData.fetchOptions));
     const json = await readAiResponse(res);
     if (!res.ok) throw new Error(json.error || "生成に失敗しました");
     const tree = json.tree;
