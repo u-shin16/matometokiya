@@ -349,6 +349,11 @@ const els = {
   claudeConnectMcpCopyBtn: document.getElementById("claudeConnectMcpCopyBtn"),
   claudeConnectMcpRevealBtn: document.getElementById("claudeConnectMcpRevealBtn"),
   claudeConnectMcpBtn:     document.getElementById("claudeConnectMcpBtn"),
+  appAccountPlan:          document.getElementById("appAccountPlan"),
+  appAccountPlanStatus:    document.getElementById("appAccountPlanStatus"),
+  appAccountPlanDetail:    document.getElementById("appAccountPlanDetail"),
+  appAccountPlanUpgradeBtn: document.getElementById("appAccountPlanUpgradeBtn"),
+  appAccountPlanManageBtn: document.getElementById("appAccountPlanManageBtn"),
   claudeConnectRevokeBtn: document.getElementById("claudeConnectRevokeBtn"),
   claudeConnectDisconnectedBox: document.getElementById("claudeConnectDisconnectedBox"),
   claudeConnectRemoveCommand: document.getElementById("claudeConnectRemoveCommand"),
@@ -1219,6 +1224,7 @@ function openAppAccount() {
   els.appAccountBtn?.setAttribute("aria-expanded", "true");
   requestAnimationFrame(() => els.appAccountBack?.focus());
   void refreshClaudeConnectStatus();
+  void refreshBillingStatus();
 }
 
 function toggleClaudeConnectInfo() {
@@ -1259,6 +1265,55 @@ let claudeConnectDisconnected = false;
 function renderClaudeConnectNotice() {
   if (els.claudeConnectDisconnectedBox) {
     els.claudeConnectDisconnectedBox.hidden = !claudeConnectDisconnected;
+  }
+}
+
+// ── 有料プラン ──
+async function refreshBillingStatus() {
+  const box = els.appAccountPlan;
+  const user = auth?.currentUser;
+  if (!box || !user) return;
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetch("/api/v1/billing/status", { headers: { Authorization: `Bearer ${idToken}` } });
+    const data = await res.json();
+    if (!res.ok || !data.enabled) { box.hidden = true; return; }
+    box.hidden = false;
+    const pro = data.plan === "pro";
+    const until = data.current_period_end ? new Date(data.current_period_end).toLocaleDateString("ja-JP") : "";
+    if (data.operator) {
+      els.appAccountPlanStatus.textContent = "運営者アカウント（有料プランと同じ）";
+    } else if (pro) {
+      els.appAccountPlanStatus.textContent = data.cancel_at_period_end
+        ? `有料プラン（${until}まで。更新はされません）`
+        : `有料プラン（次の更新日：${until}）`;
+    } else {
+      els.appAccountPlanStatus.textContent = "無料プラン";
+    }
+    els.appAccountPlanDetail.textContent = pro
+      ? `AIに頼める回数は1日${data.pro_ai_limit}回、Claude連携も使えます。`
+      : `月${data.price_yen}円で、AIに頼める回数が1日${data.free_ai_limit}回から${data.pro_ai_limit}回になり、Claude連携も使えます。`;
+    els.appAccountPlanUpgradeBtn.hidden = pro;
+    els.appAccountPlanManageBtn.hidden = !data.has_customer;
+  } catch (e) {
+    console.error("[billing] status error", e);
+    box.hidden = true;
+  }
+}
+
+async function openBillingPage(path, button) {
+  const user = auth?.currentUser;
+  if (!user || !button) return;
+  button.disabled = true;
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetch(path, { method: "POST", headers: { Authorization: `Bearer ${idToken}` } });
+    const data = await res.json();
+    if (!res.ok || !data.url) throw new Error(data.error || "画面を開けませんでした。");
+    window.location.href = data.url;
+  } catch (e) {
+    showToast(e.message || "画面を開けませんでした。");
+    button.disabled = false;
   }
 }
 
@@ -16795,6 +16850,8 @@ if (auth) {
   });
   els.claudeConnectRevokeBtn?.addEventListener("click", handleClaudeConnectRevoke);
   els.claudeConnectMcpBtn?.addEventListener("click", () => void handleClaudeConnectMcp());
+  els.appAccountPlanUpgradeBtn?.addEventListener("click", () => void openBillingPage("/api/v1/billing/checkout", els.appAccountPlanUpgradeBtn));
+  els.appAccountPlanManageBtn?.addEventListener("click", () => void openBillingPage("/api/v1/billing/portal", els.appAccountPlanManageBtn));
   els.claudeConnectMcpCopyBtn?.addEventListener("click", () => void handleClaudeConnectMcpCopy());
   els.claudeConnectRemoveCopyBtn?.addEventListener("click", () => void handleClaudeConnectRemoveCopy());
   els.claudeConnectMcpRevealBtn?.addEventListener("click", () => {

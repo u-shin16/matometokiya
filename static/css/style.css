@@ -3219,6 +3219,25 @@ body.has-management-open {
   background: #fef2f2;
 }
 
+.app-account-plan {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+
+.app-account-plan[hidden] {
+  display: none;
+}
+
+.app-account-plan-detail {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #667085);
+  line-height: 1.6;
+}
+
 .app-account-claude {
   margin-top: 18px;
   padding-top: 14px;

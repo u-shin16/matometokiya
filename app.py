@@ -2223,6 +2223,8 @@ def api_mcp():
     uid, can_write, auth_error = authenticate_mcp_request()
     if auth_error is not None:
         return auth_error
+    if not claude_connect_allowed(uid):
+        return jsonify(error=CLAUDE_PLAN_REQUIRED_MESSAGE), 402, {"Cache-Control": "no-store"}
 
     payload = request.get_json(silent=True)
     if payload is None:
@@ -2792,6 +2794,8 @@ def api_claude_connect_start():
     uid, auth_error = verify_firebase_id_token()
     if auth_error is not None:
         return auth_error
+    if not claude_connect_allowed(uid):
+        return jsonify(error=CLAUDE_PLAN_REQUIRED_MESSAGE, upgrade=True), 402, {"Cache-Control": "no-store"}
 
     try:
         result = start_claude_connect(uid)
@@ -2815,6 +2819,9 @@ def api_claude_connect_mcp_command():
     uid, auth_error = verify_firebase_id_token()
     if auth_error is not None:
         return auth_error
+
+    if not claude_connect_allowed(uid):
+        return jsonify(error=CLAUDE_PLAN_REQUIRED_MESSAGE, upgrade=True), 402, {"Cache-Control": "no-store"}
 
     try:
         result = issue_claude_mcp_command(uid)
@@ -2984,7 +2991,9 @@ _ASSISTANT_INSTRUCTIONS = """あなたは階層メモ帳アプリ「まとめと
 
 
 class AssistantLimitError(Exception):
-    pass
+    def __init__(self, limit: int | None = None):
+        super().__init__(limit)
+        self.limit = limit if limit is not None else _ASSISTANT_DAILY_LIMIT
 
 
 def _assistant_function_declarations():
@@ -3011,12 +3020,14 @@ def consume_assistant_quota(uid: str) -> int:
     @gcf.transactional
     def bump(transaction):
         snap = ref.get(transaction=transaction)
-        usage = (snap.to_dict() or {}).get("ai_assistant_usage") if snap.exists else None
+        user_data = (snap.to_dict() or {}) if snap.exists else {}
+        usage = user_data.get("ai_assistant_usage")
         count = usage.get("count", 0) if isinstance(usage, dict) and usage.get("date") == today else 0
-        if count >= _ASSISTANT_DAILY_LIMIT:
-            raise AssistantLimitError()
+        limit = assistant_daily_limit(uid, user_data)
+        if count >= limit:
+            raise AssistantLimitError(limit)
         transaction.set(ref, {"ai_assistant_usage": {"date": today, "count": count + 1}}, merge=True)
-        return _ASSISTANT_DAILY_LIMIT - count - 1
+        return limit - count - 1
 
     return bump(db.transaction())
 
@@ -3550,8 +3561,11 @@ def api_assistant():
 
     try:
         remaining = consume_assistant_quota(uid)
-    except AssistantLimitError:
-        return jsonify(error=f"今日はAIに頼める回数（{_ASSISTANT_DAILY_LIMIT}回）を使い切りました。明日また使えます。"), 429, {"Cache-Control": "no-store"}
+    except AssistantLimitError as limit_error:
+        message_text = f"今日はAIに頼める回数（{limit_error.limit}回）を使い切りました。明日また使えます。"
+        if billing_enabled() and not is_pro_user(uid):
+            message_text += "有料プランにすると、もっと多く使えます。"
+        return jsonify(error=message_text, upgrade=billing_enabled()), 429, {"Cache-Control": "no-store"}
     except Exception:
         app.logger.exception("AIアシスタントの回数記録に失敗しました。")
         return jsonify(error="処理に失敗しました。時間をおいて試してください。"), 502, {"Cache-Control": "no-store"}
@@ -3634,6 +3648,235 @@ def api_ai_mindmap():
         return jsonify(error="AIの生成に失敗しました。時間をおいて試してください。"), 502
 
     return jsonify(tree=tree)
+
+
+# ── 有料プラン（Stripe） ───────────────────────────────────────────────
+# 月300円のプラン。有料会員にするのは次の2つ。
+#   ・AIに頼める回数を増やす（無料は少なめ、有料は多め）
+#   ・Claude連携を使えるようにする（プラン開始より前から連携していた人は無料のまま）
+# Stripeの設定（STRIPE_SECRET_KEY・STRIPE_PRICE_ID・STRIPE_WEBHOOK_SECRET）が
+# 3つそろうまでは「課金なし」の動きのまま。つまり、設定を入れない限り今までと変わらない。
+# カード番号はこちらでは扱わない（Stripeの画面で入力される）。
+PRO_PRICE_YEN = 300
+_ASSISTANT_FREE_DAILY_LIMIT = int(os.getenv("ASSISTANT_FREE_DAILY_LIMIT", "10"))
+_ASSISTANT_PRO_DAILY_LIMIT = int(os.getenv("ASSISTANT_PRO_DAILY_LIMIT", "100"))
+_PRO_ACTIVE_STATUSES = {"active", "trialing"}
+CLAUDE_PLAN_REQUIRED_MESSAGE = "Claude連携は有料プラン（月300円）で使えます。アカウント画面から有料プランにできます。"
+
+
+def billing_enabled() -> bool:
+    return all(os.getenv(name, "").strip() for name in ("STRIPE_SECRET_KEY", "STRIPE_PRICE_ID", "STRIPE_WEBHOOK_SECRET"))
+
+
+def _is_operator_uid(uid: str) -> bool:
+    """運営者（ゆーしん）のuid。いつでも有料と同じ扱い。"""
+    operators = {
+        os.getenv("CLAUDE_AGENT_OWNER_UID", "").strip(),
+        os.getenv(_TODO_API_UID_ENV, "").strip(),
+    }
+    return bool(uid) and uid in operators
+
+
+def _to_datetime(value) -> datetime | None:
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value, tz=timezone.utc)
+    return None
+
+
+def is_pro_user(uid: str, user_data: dict | None = None) -> bool:
+    """有料会員か。運営者、または契約が有効（支払い済みの期間内）なら True。"""
+    if _is_operator_uid(uid):
+        return True
+    if user_data is None:
+        user_data = _read_user_data(uid)
+    subscription = user_data.get("subscription")
+    if not isinstance(subscription, dict) or subscription.get("status") not in _PRO_ACTIVE_STATUSES:
+        return False
+    period_end = _to_datetime(subscription.get("current_period_end"))
+    return period_end is None or period_end > datetime.now(timezone.utc)
+
+
+def assistant_daily_limit(uid: str, user_data: dict | None = None) -> int:
+    if not billing_enabled():
+        return _ASSISTANT_DAILY_LIMIT
+    return _ASSISTANT_PRO_DAILY_LIMIT if is_pro_user(uid, user_data) else _ASSISTANT_FREE_DAILY_LIMIT
+
+
+def _earliest_claude_connection(user_data: dict) -> datetime | None:
+    created = [_to_datetime(c.get("created_at")) for c in _load_claude_connections(user_data)]
+    created = [c for c in created if c]
+    legacy = _to_datetime(user_data.get("claude_connected_at"))
+    if legacy:
+        created.append(legacy)
+    return min(created) if created else None
+
+
+def claude_connect_allowed(uid: str) -> bool:
+    """Claude連携を使ってよいか。課金の設定が無いうちは誰でもよい。
+    課金を始めたあとは、有料会員か、課金開始（PRO_LAUNCH_AT）より前に連携していた人だけ。"""
+    if not billing_enabled() or _is_operator_uid(uid):
+        return True
+    user_data = _read_user_data(uid)
+    if is_pro_user(uid, user_data):
+        return True
+    launch_at = _to_datetime(_parse_iso_datetime(os.getenv("PRO_LAUNCH_AT", "")))
+    first = _earliest_claude_connection(user_data)
+    return bool(launch_at and first and first < launch_at)
+
+
+def _parse_iso_datetime(text: str) -> datetime | None:
+    text = (text or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _stripe():
+    import stripe
+
+    stripe.api_key = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    return stripe
+
+
+def _subscription_period_end(subscription) -> int | None:
+    end = subscription.get("current_period_end")
+    if end:
+        return end
+    items = (subscription.get("items") or {}).get("data") or []
+    return items[0].get("current_period_end") if items else None
+
+
+def save_subscription(uid: str, subscription) -> None:
+    """Stripeの契約の状態を、利用者のデータに写す。"""
+    end = _subscription_period_end(subscription)
+    get_firestore_client().collection("users").document(uid).set(
+        {
+            "subscription": {
+                "status": subscription.get("status"),
+                "current_period_end": _to_datetime(end),
+                "cancel_at_period_end": bool(subscription.get("cancel_at_period_end")),
+                "stripe_customer_id": subscription.get("customer"),
+                "stripe_subscription_id": subscription.get("id"),
+                "updated_at": datetime.now(timezone.utc),
+            }
+        },
+        merge=True,
+    )
+
+
+def _billing_unavailable():
+    return jsonify(error="有料プランは準備中です。"), 503, {"Cache-Control": "no-store"}
+
+
+@app.get("/api/v1/billing/status")
+def api_billing_status():
+    uid, auth_error = verify_firebase_id_token()
+    if auth_error is not None:
+        return auth_error
+    user_data = _read_user_data(uid)
+    subscription = user_data.get("subscription") if isinstance(user_data.get("subscription"), dict) else {}
+    period_end = _to_datetime(subscription.get("current_period_end"))
+    response = jsonify(
+        enabled=billing_enabled(),
+        plan="pro" if is_pro_user(uid, user_data) else "free",
+        operator=_is_operator_uid(uid),
+        cancel_at_period_end=bool(subscription.get("cancel_at_period_end")),
+        current_period_end=period_end.isoformat() if period_end else None,
+        has_customer=bool(subscription.get("stripe_customer_id")),
+        price_yen=PRO_PRICE_YEN,
+        free_ai_limit=_ASSISTANT_FREE_DAILY_LIMIT,
+        pro_ai_limit=_ASSISTANT_PRO_DAILY_LIMIT,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.post("/api/v1/billing/checkout")
+def api_billing_checkout():
+    """Stripeの支払い画面へ進むURLを返す。"""
+    uid, auth_error = verify_firebase_id_token()
+    if auth_error is not None:
+        return auth_error
+    if not billing_enabled():
+        return _billing_unavailable()
+    user_data = _read_user_data(uid)
+    if is_pro_user(uid, user_data):
+        return jsonify(error="すでに有料プランです。"), 409, {"Cache-Control": "no-store"}
+    subscription = user_data.get("subscription") if isinstance(user_data.get("subscription"), dict) else {}
+    params = {
+        "mode": "subscription",
+        "line_items": [{"price": os.getenv("STRIPE_PRICE_ID", "").strip(), "quantity": 1}],
+        "client_reference_id": uid,
+        "subscription_data": {"metadata": {"uid": uid}},
+        "success_url": f"{SITE_URL}/?billing=success",
+        "cancel_url": f"{SITE_URL}/?billing=cancel",
+        "locale": "ja",
+    }
+    if subscription.get("stripe_customer_id"):
+        params["customer"] = subscription["stripe_customer_id"]
+    try:
+        session = _stripe().checkout.Session.create(**params)
+    except Exception:
+        app.logger.exception("Stripeの支払い画面の作成に失敗しました。")
+        return jsonify(error="支払い画面を開けませんでした。時間をおいて試してください。"), 502, {"Cache-Control": "no-store"}
+    return jsonify(url=session["url"]), 200, {"Cache-Control": "no-store"}
+
+
+@app.post("/api/v1/billing/portal")
+def api_billing_portal():
+    """解約・支払い方法の変更をするStripeの管理画面へ進むURLを返す。"""
+    uid, auth_error = verify_firebase_id_token()
+    if auth_error is not None:
+        return auth_error
+    if not billing_enabled():
+        return _billing_unavailable()
+    subscription = _read_user_data(uid).get("subscription")
+    customer = subscription.get("stripe_customer_id") if isinstance(subscription, dict) else None
+    if not customer:
+        return jsonify(error="契約が見つかりません。"), 404, {"Cache-Control": "no-store"}
+    try:
+        session = _stripe().billing_portal.Session.create(customer=customer, return_url=SITE_URL)
+    except Exception:
+        app.logger.exception("Stripeの管理画面の作成に失敗しました。")
+        return jsonify(error="管理画面を開けませんでした。時間をおいて試してください。"), 502, {"Cache-Control": "no-store"}
+    return jsonify(url=session["url"]), 200, {"Cache-Control": "no-store"}
+
+
+@app.post("/api/v1/billing/webhook")
+def api_billing_webhook():
+    """Stripeからの通知。署名が合うものだけを受け付ける。"""
+    if not billing_enabled():
+        return _billing_unavailable()
+    try:
+        event = _stripe().Webhook.construct_event(
+            request.get_data(),
+            request.headers.get("Stripe-Signature", ""),
+            os.getenv("STRIPE_WEBHOOK_SECRET", "").strip(),
+        )
+    except Exception:
+        return jsonify(error="署名を確認できませんでした。"), 400, {"Cache-Control": "no-store"}
+
+    kind = event["type"]
+    obj = event["data"]["object"]
+    try:
+        if kind == "checkout.session.completed" and obj.get("mode") == "subscription":
+            uid = obj.get("client_reference_id")
+            if uid and obj.get("subscription"):
+                save_subscription(uid, _stripe().Subscription.retrieve(obj["subscription"]))
+        elif kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
+            uid = (obj.get("metadata") or {}).get("uid")
+            if uid:
+                save_subscription(uid, obj)
+    except Exception:
+        # Stripeは失敗すると送り直してくれる
+        app.logger.exception("Stripeの通知の処理に失敗しました。")
+        return jsonify(error="処理に失敗しました。"), 500, {"Cache-Control": "no-store"}
+    return jsonify(received=True), 200, {"Cache-Control": "no-store"}
 
 
 if __name__ == "__main__":
