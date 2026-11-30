@@ -164,6 +164,27 @@ class Webhook(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         save.assert_called_once_with("u", sub)
 
+    def test_stripe_object_without_get_is_handled(self):
+        """新しいstripeライブラリのデータは.get()が使えない。to_dict()で辞書に直して読む。"""
+
+        class StripeLike:
+            def __init__(self, data):
+                self._data = data
+
+            def to_dict(self):
+                return self._data
+
+            def get(self, *_):
+                raise AttributeError("'get' is a dict method, but a Subscription is not a dict")
+
+        sub = {"id": "sub_1", "status": "active", "metadata": {"uid": "u"}}
+        stripe = MagicMock()
+        stripe.Webhook.construct_event.return_value = StripeLike(
+            {"type": "customer.subscription.updated", "data": {"object": sub}})
+        res, save = self._post(stripe)
+        self.assertEqual(res.status_code, 200)
+        save.assert_called_once_with("u", sub)
+
     def test_unrelated_event_is_ignored(self):
         stripe = MagicMock()
         stripe.Webhook.construct_event.return_value = {"type": "invoice.paid", "data": {"object": {}}}

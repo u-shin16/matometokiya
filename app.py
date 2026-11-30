@@ -3861,13 +3861,16 @@ def api_billing_webhook():
     except Exception:
         return jsonify(error="署名を確認できませんでした。"), 400, {"Cache-Control": "no-store"}
 
+    # 新しいstripeライブラリのデータは辞書そのものではない（.get()が使えない）ので辞書に直す
+    event = event.to_dict() if hasattr(event, "to_dict") else event
     kind = event["type"]
     obj = event["data"]["object"]
     try:
         if kind == "checkout.session.completed" and obj.get("mode") == "subscription":
             uid = obj.get("client_reference_id")
             if uid and obj.get("subscription"):
-                save_subscription(uid, _stripe().Subscription.retrieve(obj["subscription"]))
+                retrieved = _stripe().Subscription.retrieve(obj["subscription"])
+                save_subscription(uid, retrieved.to_dict() if hasattr(retrieved, "to_dict") else retrieved)
         elif kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
             uid = (obj.get("metadata") or {}).get("uid")
             if uid:
