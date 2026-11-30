@@ -148,6 +148,7 @@ def get_public_pages() -> list[dict]:
         {"path": "/about", "template": "seo/about.html", "priority": "0.4"},
         {"path": "/privacy", "template": "seo/privacy.html", "priority": "0.3"},
         {"path": "/terms", "template": "seo/terms.html", "priority": "0.3"},
+        {"path": "/tokushoho", "template": "seo/tokushoho.html", "priority": "0.3"},
         {"path": "/contact", "template": "seo/contact.html", "priority": "0.4"},
     ]
     for page in KEYWORD_PAGES:
@@ -1455,6 +1456,11 @@ def privacy():
 @app.get("/terms")
 def terms():
     return render_template("seo/terms.html")
+
+
+@app.get("/tokushoho")
+def tokushoho():
+    return render_template("seo/tokushoho.html")
 
 
 @app.get("/contact")

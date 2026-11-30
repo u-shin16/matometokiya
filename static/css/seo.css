@@ -515,3 +515,35 @@ img {
     padding: 22px 18px;
   }
 }
+
+/* 特定商取引法に基づく表記：項目名と内容の表 */
+.seo-dl {
+  margin: 20px 0;
+  border-top: 1px solid var(--line, #e4e7ec);
+}
+
+.seo-dl dt {
+  padding: 14px 0 2px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.seo-dl dd {
+  margin: 0;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line, #e4e7ec);
+  line-height: 1.8;
+}
+
+@media (min-width: 720px) {
+  .seo-dl {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+  }
+
+  .seo-dl dt,
+  .seo-dl dd {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line, #e4e7ec);
+  }
+}
