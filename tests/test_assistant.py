@@ -110,9 +110,12 @@ class RunAssistantTests(unittest.TestCase):
 
     def test_stops_after_max_steps(self):
         client = _FakeClient([_call_response("list_todos", {}) for _ in range(app_module._ASSISTANT_MAX_STEPS)])
-        with patch.object(app_module, "run_mcp_tool", return_value="{}"):
+        with patch.object(app_module, "run_mcp_tool", return_value="{}"), \
+             patch.object(app_module, "fetch_incomplete_todos_for_uid", return_value=[]) as fetch:
             result = app_module.run_assistant("u", "Todo", [], None, client=client)
         self.assertIn("手順が多すぎて", result["reply"])
+        # AIへ渡すTodoには、鍵付きメモの本文を含めない
+        self.assertFalse(fetch.call_args.kwargs.get("include_locked"))
 
     def test_history_is_trimmed_and_roles_mapped(self):
         history = [{"role": "assistant" if i % 2 else "user", "text": f"m{i}"} for i in range(30)]

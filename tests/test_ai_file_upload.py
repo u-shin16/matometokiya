@@ -339,6 +339,14 @@ class AiGenerateAccessTests(unittest.TestCase):
                 self.assertIn("30回", response.get_json()["error"])
         client.models.generate_content.assert_not_called()
 
+    def test_empty_prompt_does_not_use_daily_credit(self):
+        with patch.object(app_module, "verify_firebase_id_token", return_value=("u", None)), \
+             patch.object(app_module, "consume_generate_quota", return_value=1) as consume:
+            for path in self.PATHS:
+                response = self.client.post(path, json={"prompt": ""})
+                self.assertEqual(response.status_code, 400, path)
+        consume.assert_not_called()
+
     def test_model_error_is_not_leaked(self):
         client = Mock()
         client.models.generate_content.side_effect = RuntimeError("secret-internal-detail")

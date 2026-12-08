@@ -71,6 +71,9 @@ class _FakeCollection:
     def document(self, key):
         return _FakeDocRef(self._client, self._store, key)
 
+    def stream(self):
+        return [SimpleNamespace(id=key, to_dict=lambda d=data: dict(d)) for key, data in self._store.items()]
+
 
 class FakeFirestoreClient:
     """Firestoreクライアントの最小限のフェイク（in-memory）。ペアリングコード周りのテスト専用。"""
@@ -172,6 +175,22 @@ class TodoPayloadTests(unittest.TestCase):
                 {"title": "ボタンを大きくする", "content": ""},
             ],
         )
+
+    def test_hides_locked_note_content_unless_allowed(self):
+        """鍵付きメモの本文はTodo一覧からも漏らさない（list_notesと同じ扱い）。"""
+        todos = [("todo-1", {"note_id": "secret", "done": False})]
+        notes = [
+            ("secret", {"title": "鍵", "content": "ひみつ", "locked": True, "parent_id": None}),
+            ("child", {"title": "子", "content": "子のひみつ", "locked": True, "parent_id": "secret"}),
+        ]
+
+        hidden = app_module.build_incomplete_todo_payload(todos, notes)
+        self.assertEqual(hidden[0]["note_content"], "")
+        self.assertEqual(hidden[0]["children"], [{"title": "子", "content": ""}])
+
+        shown = app_module.build_incomplete_todo_payload(todos, notes, include_locked=True)
+        self.assertEqual(shown[0]["note_content"], "ひみつ")
+        self.assertEqual(shown[0]["children"], [{"title": "子", "content": "子のひみつ"}])
 
     def test_includes_ancestor_path_from_root_to_parent(self):
         todos = [
@@ -341,6 +360,7 @@ class TodoApiTests(unittest.TestCase):
                 "fetch_incomplete_todos_for_uid",
                 return_value=todos,
             ) as fetch,
+            patch.object(app_module, "get_claude_include_locked_notes", return_value=False),
         ):
             response = self.client.get(
                 (
@@ -354,7 +374,7 @@ class TodoApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["todos"], todos)
         self.assertTrue(response.get_json()["read_only"])
-        fetch.assert_called_once_with(self.UID, "返事きたで")
+        fetch.assert_called_once_with(self.UID, "返事きたで", False)
 
     def test_post_is_not_allowed(self):
         response = self.client.post("/api/v1/todos")
@@ -759,6 +779,7 @@ class NotesWriteApiTests(unittest.TestCase):
         with (
             patch.dict(os.environ, self.env, clear=False),
             patch.object(app_module, "_note_ref", return_value=fake_ref),
+            patch.object(app_module, "subtree_has_locked_note", return_value=False),
             patch.object(app_module, "delete_note_for_uid", return_value=True) as delete,
         ):
             response = self.client.delete(
@@ -769,6 +790,24 @@ class NotesWriteApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), {"id": "note-1", "deleted": True})
         delete.assert_called_once_with(self.UID, "note-1")
+
+    def test_delete_rejects_when_locked_note_is_below(self):
+        """親は鍵なしでも、下の階層に鍵付きメモがあれば（許可が無い限り）ゴミ箱へ入れない。"""
+        fake_ref = SimpleNamespace(get=lambda: _FakeNoteSnapshot({"locked": False}))
+        with (
+            patch.dict(os.environ, self.env, clear=False),
+            patch.object(app_module, "_note_ref", return_value=fake_ref),
+            patch.object(app_module, "subtree_has_locked_note", return_value=True),
+            patch.object(app_module, "get_claude_include_locked_notes", return_value=False),
+            patch.object(app_module, "delete_note_for_uid", return_value=True) as delete,
+        ):
+            response = self.client.delete(
+                "/api/v1/notes/note-1",
+                headers={"Authorization": f"Bearer {self.TOKEN}"},
+            )
+
+        self.assertEqual(response.status_code, 403)
+        delete.assert_not_called()
 
     def test_delete_returns_404_when_not_found(self):
         fake_ref = SimpleNamespace(get=lambda: _FakeNoteSnapshot(None))
@@ -1274,6 +1313,41 @@ class MarkTodoDoneLogicTests(unittest.TestCase):
         self.assertTrue(self.fake_db._collections["todos"]["todo-2"]["done"])
 
 
+class LockedNoteGuardLogicTests(unittest.TestCase):
+    """鍵付きメモが、親の削除やTodo完了の「ついで」で変更されないこと。"""
+
+    def setUp(self):
+        self.fake_db = FakeFirestoreClient()
+        patcher = patch.object(app_module, "get_firestore_client", return_value=self.fake_db)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        notes = self.fake_db.collection("users").document("uid-1").collection("notes")
+        notes.document("parent").set({"title": "親", "parent_id": None})
+        notes.document("child").set({"title": "子", "parent_id": "parent"})
+        notes.document("grand").set({"title": "孫", "parent_id": "child", "locked": True})
+        notes.document("other").set({"title": "別", "parent_id": None})
+
+    def test_subtree_has_locked_note(self):
+        self.assertTrue(app_module.subtree_has_locked_note("uid-1", "parent"))
+        self.assertFalse(app_module.subtree_has_locked_note("uid-1", "other"))
+        # 自分自身が鍵付きでも、子孫にいなければFalse（自分の鍵は別の確認で止める）
+        self.assertFalse(app_module.subtree_has_locked_note("uid-1", "grand"))
+
+    def test_complete_todo_does_not_check_locked_note(self):
+        todos = self.fake_db.collection("users").document("uid-1").collection("todos")
+        todos.document("t1").set({"note_id": "grand", "done": False})
+        self.assertTrue(app_module.mark_todo_done_for_uid("uid-1", "t1"))
+        self.assertTrue(self.fake_db._collections["todos"]["t1"]["done"])
+        self.assertNotIn("checked", self.fake_db._collections["notes"]["grand"])
+
+    def test_complete_todo_does_not_touch_trashed_note(self):
+        self.fake_db._collections["notes"]["other"]["deleted"] = True
+        todos = self.fake_db.collection("users").document("uid-1").collection("todos")
+        todos.document("t2").set({"note_id": "other", "done": False})
+        self.assertTrue(app_module.mark_todo_done_for_uid("uid-1", "t2"))
+        self.assertNotIn("checked", self.fake_db._collections["notes"]["other"])
+
+
 class ClaudeConnectApiTests(unittest.TestCase):
     UID = "firebase-user-123"
 
@@ -1558,7 +1632,8 @@ class McpServerTests(unittest.TestCase):
         with patch.object(
             app_module, "_note_ref",
             return_value=SimpleNamespace(get=lambda: _FakeNoteSnapshot({"locked": False})),
-        ), patch.object(app_module, "delete_note_for_uid", return_value=True) as delete:
+        ), patch.object(app_module, "subtree_has_locked_note", return_value=False), \
+                patch.object(app_module, "delete_note_for_uid", return_value=True) as delete:
             response = self._post(
                 {"jsonrpc": "2.0", "id": 6, "method": "tools/call",
                  "params": {"name": "delete_note", "arguments": {"note_id": "note-1"}}},

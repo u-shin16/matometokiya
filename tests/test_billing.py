@@ -128,6 +128,22 @@ class Endpoints(unittest.TestCase):
         self.assertEqual(res.status_code, 402)
 
 
+class RestApiPlanCheck(unittest.TestCase):
+    """/mcp だけでなく、REST API（/api/v1/notes など）でも有料プランを確かめる。"""
+
+    def setUp(self):
+        self.client = app_module.app.test_client()
+
+    def test_lapsed_user_token_gets_402(self):
+        with patch.dict(os.environ, ENV), \
+             patch.object(app_module, "_lookup_user_token_uid", return_value="u"), \
+             patch.object(app_module, "claude_connect_allowed", return_value=False), \
+             patch.object(app_module, "fetch_all_notes_for_uid") as fetch:
+            res = self.client.get("/api/v1/notes", headers={"Authorization": "Bearer some-user-token"})
+        self.assertEqual(res.status_code, 402)
+        fetch.assert_not_called()
+
+
 class Webhook(unittest.TestCase):
     def setUp(self):
         self.client = app_module.app.test_client()
@@ -160,9 +176,22 @@ class Webhook(unittest.TestCase):
         stripe = MagicMock()
         sub = {"id": "sub_1", "status": "canceled", "metadata": {"uid": "u"}}
         stripe.Webhook.construct_event.return_value = {"type": "customer.subscription.deleted", "data": {"object": sub}}
+        stripe.Subscription.retrieve.return_value = sub
         res, save = self._post(stripe)
         self.assertEqual(res.status_code, 200)
         save.assert_called_once_with("u", sub)
+
+    def test_subscription_event_saves_latest_state_not_event_snapshot(self):
+        """通知が遅れて届いても、古い状態で上書きしない（最新を取り直して保存する）。"""
+        stripe = MagicMock()
+        stale = {"id": "sub_1", "status": "incomplete", "metadata": {"uid": "u"}}
+        latest = {"id": "sub_1", "status": "active", "metadata": {"uid": "u"}}
+        stripe.Webhook.construct_event.return_value = {"type": "customer.subscription.created", "data": {"object": stale}}
+        stripe.Subscription.retrieve.return_value = latest
+        res, save = self._post(stripe)
+        self.assertEqual(res.status_code, 200)
+        stripe.Subscription.retrieve.assert_called_once_with("sub_1")
+        save.assert_called_once_with("u", latest)
 
     def test_stripe_object_without_get_is_handled(self):
         """新しいstripeライブラリのデータは.get()が使えない。to_dict()で辞書に直して読む。"""
@@ -181,6 +210,7 @@ class Webhook(unittest.TestCase):
         stripe = MagicMock()
         stripe.Webhook.construct_event.return_value = StripeLike(
             {"type": "customer.subscription.updated", "data": {"object": sub}})
+        stripe.Subscription.retrieve.return_value = StripeLike(sub)
         res, save = self._post(stripe)
         self.assertEqual(res.status_code, 200)
         save.assert_called_once_with("u", sub)

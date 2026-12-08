@@ -46,7 +46,17 @@ service cloud.firestore {
       return isRoomHost(roomId) || isRoomMember(roomId);
     }
 
-    match /users/{uid}/{document=**} {
+    // usersドキュメント本体には、有料プランの状態（subscription）・AIの利用回数・
+    // Claude連携の鍵などサーバーだけが書く値が入る。画面側から書けると
+    // 自分を有料会員にしたり、利用回数の上限を消せたりするので読み取りだけにする。
+    // （アカウント削除時の本体の削除は /api/v1/account/delete-data がサーバー側で行う）
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // メモ・テンプレート・Todoなどの中身（サブコレクション）は本人が自由に読み書きできる。
+    match /users/{uid}/{collectionName}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 

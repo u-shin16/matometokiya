@@ -628,7 +628,8 @@ function downloadNotesAsPdf() {
   // 画像を保持しつつスクリプト等を除去
   function sanitizeForPrint(rawHtml) {
     const div = document.createElement("div");
-    div.innerHTML = rawHtml || "";
+    // 画面上のdivへ入れた時点で <img onerror> が動くので、先に無害化してから入れる
+    div.innerHTML = sanitizeMemoHtml(rawHtml || "");
     // スクリプト・iframeを除去
     div.querySelectorAll("script,iframe,object,embed").forEach(el => el.remove());
     // onXxx 属性を除去
@@ -1310,6 +1311,9 @@ async function openBillingPage(path, button) {
     const res = await fetch(path, { method: "POST", headers: { Authorization: `Bearer ${idToken}` } });
     const data = await res.json();
     if (!res.ok || !data.url) throw new Error(data.error || "画面を開けませんでした。");
+    // Stripeの画面からブラウザの「戻る」で帰ってきたとき（Safariは前の画面をそのまま
+    // 復元することがある）、ボタンが押せないまま残らないようにする。
+    window.addEventListener("pageshow", () => { button.disabled = false; }, { once: true });
     window.location.href = data.url;
   } catch (e) {
     showToast(e.message || "画面を開けませんでした。");
@@ -5108,11 +5112,59 @@ function linkifyMemoHtml(html) {
   return holder.innerHTML;
 }
 
+// ── メモ本文HTMLの無害化 ──
+// メモ本文は書式付きのHTMLのまま保存・表示している。共同ルームでは他の参加者が
+// 書いた本文を自分の画面に表示し、AIメモの本文もAIの出力そのままなので、
+// <img onerror=...> や <script> が入っているとこちらの画面でスクリプトが動き、
+// ログイン状態を盗まれる。表示・加工の前に必ずここを通して危ない部分を取り除く。
+// DOMParserで作った文書は「画面の外」の文書なので、読み込んだ時点では
+// 画像の読み込みもスクリプトも動かない（document.createElementのdivだと動く）。
+const MEMO_HTML_DROP_TAGS = new Set([
+  "SCRIPT", "STYLE", "IFRAME", "FRAME", "FRAMESET", "OBJECT", "EMBED", "APPLET",
+  "LINK", "META", "BASE", "FORM", "INPUT", "BUTTON", "TEXTAREA", "SELECT", "OPTION",
+  "TEMPLATE", "NOSCRIPT", "SVG", "MATH", "PORTAL",
+]);
+const MEMO_HTML_URL_ATTRS = new Set(["href", "src", "xlink:href", "action", "formaction", "poster", "background", "cite", "longdesc", "data"]);
+
+function isSafeMemoUrl(value, tagName, attrName) {
+  const url = String(value || "").replace(/[\u0000-\u0020\u007f-\u009f]/g, "").toLowerCase();
+  if (!/^[a-z][a-z0-9+.-]*:/.test(url)) return true; // 相対URL・#アンカー
+  if (/^(https?|mailto|tel|blob):/.test(url)) return true;
+  // 貼り付けた画像・動画は data: で本文に入っていることがある
+  if (attrName === "src" && (tagName === "IMG" || tagName === "VIDEO" || tagName === "SOURCE")) {
+    return /^data:(image|video)\//.test(url);
+  }
+  return false;
+}
+
+function sanitizeMemoHtml(html) {
+  const raw = String(html ?? "");
+  if (!raw || !/[<&]/.test(raw)) return raw;
+  const doc = new DOMParser().parseFromString(`<body>${raw}</body>`, "text/html");
+  const body = doc.body;
+  if (!body) return "";
+  body.querySelectorAll("*").forEach(el => {
+    if (MEMO_HTML_DROP_TAGS.has(el.tagName.toUpperCase())) {
+      el.remove();
+      return;
+    }
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith("on") || name === "srcdoc" || name === "srcset" || name === "formaction") {
+        el.removeAttribute(attr.name);
+      } else if (MEMO_HTML_URL_ATTRS.has(name) && !isSafeMemoUrl(attr.value, el.tagName.toUpperCase(), name)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return body.innerHTML;
+}
+
 function contentToHtml(content) {
   if (!content) return "";
   const raw = String(content);
   if (/<(img|video|figure|div|p|br|span|a)\b/i.test(raw)) {
-    return linkifyMemoHtml(raw);
+    return linkifyMemoHtml(sanitizeMemoHtml(raw));
   }
   return linkifyPlainTextToHtml(raw);
 }
@@ -5142,7 +5194,7 @@ function contentToPlainText(content) {
   const raw = String(content ?? "");
   if (!raw) return "";
 
-  const html = /<\/?[a-z][^>]*>/i.test(raw) ? raw : contentToHtml(raw);
+  const html = /<\/?[a-z][^>]*>/i.test(raw) ? sanitizeMemoHtml(raw) : contentToHtml(raw);
   const holder = document.createElement("div");
   holder.innerHTML = html
     .replace(/<br\s*\/?>/gi, "\n")
@@ -5164,7 +5216,7 @@ function contentToMarkdown(content) {
   const raw = String(content ?? "");
   if (!raw) return "";
 
-  const html = /<\/?[a-z][^>]*>/i.test(raw) ? raw : contentToHtml(raw);
+  const html = /<\/?[a-z][^>]*>/i.test(raw) ? sanitizeMemoHtml(raw) : contentToHtml(raw);
   const holder = document.createElement("div");
   holder.innerHTML = html;
 
@@ -6838,6 +6890,9 @@ async function loadQuickMemos() {
   const snap = await quickMemosCollection().get();
   state.quickMemos = snap.docs
     .map(d => ({ ...d.data(), id: d.id }))
+    // 削除はdeleted:trueを付けるだけ（ゴミ箱から復元できる）なので、一覧からは外す。
+    // 外さないと、消したクイックメモが次に開いたとき一覧に戻ってきてしまう。
+    .filter(m => !m.deleted)
     .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
 }
 
@@ -6889,9 +6944,14 @@ function renderQuickMemoList() {
   });
 }
 
+let quickMemoSaving = false;
+
 async function saveQuickMemo() {
   const text = els.quickMemoInput?.value.trim();
-  if (!text) return;
+  if (!text || quickMemoSaving) return;
+  // 保存ボタンの連打・Enterの連打で同じメモが2件できないようにする
+  quickMemoSaving = true;
+  if (els.quickMemoSaveBtn) els.quickMemoSaveBtn.disabled = true;
   try {
     if (state.quickMemoEditingId) {
       const id = state.quickMemoEditingId;
@@ -6909,6 +6969,9 @@ async function saveQuickMemo() {
     els.quickMemoInput.focus();
   } catch (e) {
     showToast(e.message);
+  } finally {
+    quickMemoSaving = false;
+    if (els.quickMemoSaveBtn) els.quickMemoSaveBtn.disabled = false;
   }
 }
 
@@ -7054,13 +7117,18 @@ async function moveQuickMemoToHierarchy(parentId) {
   if (parentId === null && blockNewRootMemoInCollab()) return;
   if (parentId && !await ensureNoteAccess(parentId)) return;
 
+  // 開いて書き足した内容（まだ保存していない分）も一緒に移す。
+  // 保存済みのmemo.textだけを使うと、書き足した分が移動で消えてしまう。
+  const editedText = els.quickMemoInput?.value.trim();
+  const text = editedText || memo.text;
+
   try {
     const ts = nowIso();
     const note = {
       id:          makeId(),
       parent_id:   parentId,
-      title:       deriveQuickMemoTitle(memo.text),
-      content:     contentToHtml(memo.text),
+      title:       deriveQuickMemoTitle(text),
+      content:     contentToHtml(text),
       created_at:  ts,
       updated_at:  ts,
       source_file: null,
@@ -7550,20 +7618,32 @@ async function restoreTrashedNote(noteId) {
   const ok = await showConfirm(`「${note?.title || "無題"}」を復元しますか？`, "復元");
   if (!ok) return;
   const ids = collectTrashSubtreeIds(noteId);
+  // 親メモがもう無い（完全に削除された・まだゴミ箱にある）ときは、元の場所へ戻すと
+  // どこにも表示されなくなるので、一番上の階層へ戻す。
+  const parentId = note?.parent_id ?? null;
+  const parentMissing = parentId !== null && !getNotes().some(n => n.id === parentId);
   try {
     const ref = notesCollection();
     const batch = db.batch();
-    ids.forEach(id => batch.update(ref.doc(id), { deleted: false, deleted_at: null }));
+    ids.forEach(id => {
+      const updates = { deleted: false, deleted_at: null };
+      if (id === noteId && parentMissing) updates.parent_id = null;
+      batch.update(ref.doc(id), updates);
+    });
     await batch.commit();
 
     const restored = state.trashNotes.filter(n => ids.includes(n.id))
-      .map(n => { const { deleted, deleted_at, ...rest } = n; return rest; });
+      .map(n => {
+        const { deleted, deleted_at, ...rest } = n;
+        if (n.id === noteId && parentMissing) rest.parent_id = null;
+        return rest;
+      });
     appendNotesIfMissing(cloneData(restored));
     state.trashNotes = state.trashNotes.filter(n => !ids.includes(n.id));
 
     renderTree();
     renderTrashOverlay();
-    showToast("復元しました。");
+    showToast(parentMissing ? "元の親メモが無いため、一番上の階層に復元しました。" : "復元しました。");
   } catch (e) {
     showToast(e.message);
   }
@@ -9382,6 +9462,9 @@ function closeNoteAiPanel() {
 }
 
 async function generateNoteWithAI() {
+  // Ctrl/Cmd+Enterはボタンのdisabledをすり抜けて直接ここを呼ぶので、生成中なら何もしない
+  // （二重に生成すると同じメモが2組でき、1日の回数も2回減る）。
+  if (els.noteAiGenerateBtn?.disabled) return;
   const parentId = state.noteAiParentId ?? null;
   if (parentId === null && blockNewRootMemoInCollab()) return;
   if (parentId && !await ensureNoteAccess(parentId, { keepLocked: true })) return;
@@ -10225,6 +10308,8 @@ function closeMindMapAiPanel() {
 }
 
 async function generateMindMapWithAI() {
+  // Ctrl/Cmd+Enterでの二重生成を防ぐ（generateNoteWithAIと同じ理由）
+  if (els.mindMapAiGenerateBtn?.disabled) return;
   if (blockNewMindMapInCollab()) return;
   const btn = els.mindMapAiGenerateBtn;
   const errEl = els.mindMapAiError;
@@ -10405,11 +10490,16 @@ async function deleteMindMapTemplate(item, templateId, name) {
 }
 
 
+let templateSaving = false;
+
 async function saveSelectedNoteAsTemplate() {
+  // ボタンとEnterの両方から呼ばれるので、保存中の2回目は無視する（同じテンプレートが2件できないように）
+  if (templateSaving) return;
   const note = getSelectedNote();
   if (!note) { showToast("先にメモを選択してください。"); return; }
   const name = els.templateNameInput.value.trim();
   if (!name) { showToast("テンプレート名を入力してください。"); return; }
+  templateSaving = true;
   try {
     await saveCurrentEditorNow();
     const ts = nowIso();
@@ -10426,7 +10516,11 @@ async function saveSelectedNoteAsTemplate() {
     els.templateNameInput.value = "";
     appendTemplateItem(template);
     showToast("テンプレートを保存しました。");
-  } catch (e) { showToast(e.message); }
+  } catch (e) {
+    showToast(e.message);
+  } finally {
+    templateSaving = false;
+  }
 }
 
 function startTemplateRename(item, templateId) {
@@ -16673,6 +16767,19 @@ async function handleDeleteAccount(e) {
   try {
     const userRef = db.collection("users").doc(user.uid);
 
+    // usersドキュメント本体（プラン・利用回数・Claude連携の鍵）はサーバー側で消す。
+    // 有料プランが続いている等で断られたら、メモを消す前にここで止める。
+    const idToken = await user.getIdToken();
+    const deleteDataRes = await fetch("/api/v1/account/delete-data", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (!deleteDataRes.ok) {
+      const data = await deleteDataRes.json().catch(() => ({}));
+      showToast(data.error || "アカウントを削除できませんでした。時間をおいてもう一度お試しください。");
+      return;
+    }
+
     console.log("[deleteAccount] deleting users/{uid}/notes ...");
     await deleteCollectionInBatches(userRef.collection("notes"));
     console.log("[deleteAccount] notes deleted");
@@ -16689,9 +16796,10 @@ async function handleDeleteAccount(e) {
     await deleteCollectionInBatches(userRef.collection("todos"));
     console.log("[deleteAccount] todos deleted");
 
-    console.log("[deleteAccount] deleting users/{uid} document ...");
-    await userRef.delete().catch(err => console.warn("[deleteAccount] users/{uid} doc delete error:", err));
-    console.log("[deleteAccount] user document deleted");
+    // 以前はここで消しておらず、アカウント削除後も残っていた。
+    for (const name of ["quick_memos", "mindMapTemplates", "agent_chats"]) {
+      await deleteCollectionInBatches(userRef.collection(name));
+    }
 
     console.log("[deleteAccount] deleting auth user ...");
     await user.delete();

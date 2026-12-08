@@ -424,7 +424,7 @@ def extract_ai_file_text(filename: str, data: bytes) -> str:
 
 def get_ai_input_from_request() -> tuple[str, genai_types.Part | None]:
     if request.is_json:
-        data = request.get_json(silent=True) or {}
+        data = _json_object()
         prompt = str(data.get("prompt", "")).strip()
         upload = None
     else:
@@ -591,6 +591,15 @@ def _authenticate_todo_api_request(token_hash_env: str, token_type: str):
         )
 
     if user_uid:
+        # /mcp と同じく、有料プランの確認をする（REST APIを直接呼んで抜けられないように）。
+        # 課金の設定が無いうちは claude_connect_allowed は常に True なので、今までと変わらない。
+        try:
+            allowed = claude_connect_allowed(user_uid)
+        except Exception:
+            app.logger.exception("Todo APIのプラン確認に失敗しました。")
+            return None, (jsonify(error="トークンの確認に失敗しました。"), 502, {"Cache-Control": "no-store"})
+        if not allowed:
+            return None, (jsonify(error=CLAUDE_PLAN_REQUIRED_MESSAGE), 402, {"Cache-Control": "no-store"})
         return user_uid, None
 
     return None, (
@@ -643,6 +652,13 @@ def get_firestore_client():
     _ensure_firebase_app()
     _firestore_client = firestore.client()
     return _firestore_client
+
+
+def _json_object() -> dict:
+    """リクエスト本文のJSONを辞書として返す。辞書でなければ（[1] や "x" など）空の辞書。
+    `request.get_json() or {}` のままだと、配列が送られたとき .get() で500になるため。"""
+    payload = request.get_json(silent=True)
+    return payload if isinstance(payload, dict) else {}
 
 
 def verify_firebase_id_token():
@@ -733,8 +749,9 @@ def _ancestor_titles(note_id: str, notes_by_id: dict[str, dict]) -> list[str]:
     return titles
 
 
-def _child_notes(note_id: str, notes_by_id: dict[str, dict]) -> list[dict]:
-    """指定メモの直下の子メモを、order順に並べて返す。"""
+def _child_notes(note_id: str, notes_by_id: dict[str, dict], include_locked: bool = False) -> list[dict]:
+    """指定メモの直下の子メモを、order順に並べて返す。
+    鍵付きの子メモは、include_locked=Trueのときだけ本文を含める（list_notesと同じ扱い）。"""
     children = []
     for child_id, child in notes_by_id.items():
         if str(child.get("parent_id") or "") != note_id:
@@ -743,6 +760,8 @@ def _child_notes(note_id: str, notes_by_id: dict[str, dict]) -> list[dict]:
         order = order if isinstance(order, (int, float)) else 0
         title = str(child.get("title") or "").strip()
         content = str(child.get("content") or "").strip()
+        if child.get("locked") and not include_locked:
+            content = ""
         if not title and not content:
             continue
         children.append({"order": order, "id": child_id, "title": title, "content": content})
@@ -755,7 +774,10 @@ def build_incomplete_todo_payload(
     todo_documents: list[tuple[str, dict]],
     note_documents: list[tuple[str, dict]],
     project: str | None = None,
+    include_locked: bool = False,
 ) -> list[dict]:
+    """未完了のTodoを並べる。鍵付きメモの本文は、include_locked=True（利用者が
+    「Claude連携」で許可している）のときだけ含める。"""
     notes_by_id = {document_id: data for document_id, data in note_documents}
     requested_project = project.strip() if project else None
     todos = []
@@ -770,7 +792,9 @@ def build_incomplete_todo_payload(
             continue
         content = str((note or {}).get("title") or data.get("title") or "無題").strip()
         note_content = str((note or {}).get("content") or "").strip()
-        children = _child_notes(note_id, notes_by_id) if note_id else []
+        if (note or {}).get("locked") and not include_locked:
+            note_content = ""
+        children = _child_notes(note_id, notes_by_id, include_locked) if note_id else []
         path = _ancestor_titles(note_id, notes_by_id) if note_id else []
         todos.append(
             {
@@ -792,7 +816,9 @@ def build_incomplete_todo_payload(
     )
 
 
-def fetch_incomplete_todos_for_uid(uid: str, project: str | None = None) -> list[dict]:
+def fetch_incomplete_todos_for_uid(
+    uid: str, project: str | None = None, include_locked: bool = False
+) -> list[dict]:
     from google.cloud.firestore_v1.base_query import FieldFilter
 
     user_ref = get_firestore_client().collection("users").document(uid)
@@ -810,7 +836,7 @@ def fetch_incomplete_todos_for_uid(uid: str, project: str | None = None) -> list
         for document in user_ref.collection("notes").stream()
         if not (data := document.to_dict() or {}).get("deleted")
     ]
-    return build_incomplete_todo_payload(todo_documents, note_documents, project)
+    return build_incomplete_todo_payload(todo_documents, note_documents, project, include_locked)
 
 
 def build_all_notes_payload(
@@ -963,6 +989,33 @@ def _collect_note_subtree_ids(uid: str, note_id: str) -> list[str]:
     return ids
 
 
+def subtree_has_locked_note(uid: str, note_id: str) -> bool:
+    """指定メモの子孫（削除済みを除く）に鍵付きメモがあるか。
+    親を消すと子孫もまとめてゴミ箱へ入るので、鍵付きの子孫がいれば止めるのに使う。"""
+    notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
+    children_by_parent: dict[str | None, list[str]] = {}
+    locked_ids: set[str] = set()
+    for doc in notes_ref.stream():
+        data = doc.to_dict() or {}
+        if data.get("deleted"):
+            continue
+        children_by_parent.setdefault(data.get("parent_id"), []).append(doc.id)
+        if data.get("locked"):
+            locked_ids.add(doc.id)
+
+    stack = list(children_by_parent.get(note_id, []))
+    seen: set[str] = set()
+    while stack:
+        current = stack.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        if current in locked_ids:
+            return True
+        stack.extend(children_by_parent.get(current, []))
+    return False
+
+
 class NoteMoveError(Exception):
     """メモの移動が構造上できないときに投げる（移動先が無い、自分の下へ移そうとした等）。"""
 
@@ -1045,7 +1098,16 @@ def mark_todo_done_for_uid(uid: str, todo_id: str) -> bool:
     note_id = (todo_doc.to_dict() or {}).get("note_id")
     if note_id:
         note_ref = db.collection("users").document(uid).collection("notes").document(str(note_id))
-        if note_ref.get().exists:
+        note_doc = note_ref.get()
+        note_data = (note_doc.to_dict() or {}) if note_doc.exists else {}
+        # ゴミ箱のメモは触らない。鍵付きメモは、Claude連携で許可されているときだけチェックを付ける
+        # （update_noteでは403になる操作なので、ここだけ抜け道にしない）。
+        can_touch_note = (
+            note_doc.exists
+            and not note_data.get("deleted")
+            and (not note_data.get("locked") or get_claude_include_locked_notes(uid))
+        )
+        if can_touch_note:
             note_ref.update({
                 "checked": True,
                 "checked_at": datetime.now(timezone.utc).isoformat(),
@@ -1541,7 +1603,7 @@ def api_incomplete_todos():
             return jsonify(error="projectは120文字以内で指定してください。"), 400, {"Cache-Control": "no-store"}
 
     try:
-        todos = fetch_incomplete_todos_for_uid(uid, project)
+        todos = fetch_incomplete_todos_for_uid(uid, project, get_claude_include_locked_notes(uid))
     except Exception:
         app.logger.exception("Todo APIでFirestoreの読み取りに失敗しました。")
         return (
@@ -1591,7 +1653,7 @@ def api_create_note():
     if auth_error is not None:
         return auth_error
 
-    payload = request.get_json(silent=True) or {}
+    payload = _json_object()
     title = str(payload.get("title") or "")
     content = str(payload.get("content") or "")
     parent_id = payload.get("parent_id")
@@ -1628,7 +1690,7 @@ def api_update_note(note_id):
     if not note_id or len(note_id) > 200:
         return jsonify(error="note_idが正しくありません。"), 400, {"Cache-Control": "no-store"}
 
-    payload = request.get_json(silent=True) or {}
+    payload = _json_object()
     if "title" not in payload and "content" not in payload and "checked" not in payload:
         return (
             jsonify(error="title、content、checkedのいずれかを指定してください。"),
@@ -1673,7 +1735,7 @@ def api_move_note(note_id):
     if not note_id or len(note_id) > 200:
         return jsonify(error="note_idが正しくありません。"), 400, {"Cache-Control": "no-store"}
 
-    payload = request.get_json(silent=True) or {}
+    payload = _json_object()
     if "parent_id" not in payload:
         # 省略とnullを区別する。nullは「ルート直下へ移す」という指示なので、
         # 省略時に勝手にルートへ移してしまわないよう、キーの有無で判定する。
@@ -1731,6 +1793,12 @@ def api_delete_note(note_id):
                 403,
                 {"Cache-Control": "no-store"},
             )
+        if existing.exists and subtree_has_locked_note(uid, note_id) and not get_claude_include_locked_notes(uid):
+            return (
+                jsonify(error="下の階層に鍵付きメモがあるため削除できません。「Claude連携」設定で許可するか、アプリから削除してください。"),
+                403,
+                {"Cache-Control": "no-store"},
+            )
         deleted = delete_note_for_uid(uid, note_id)
     except Exception:
         app.logger.exception("Notes APIでメモの削除に失敗しました。")
@@ -1771,7 +1839,7 @@ def api_claude_connect_locked_notes_setting_post():
     if auth_error is not None:
         return auth_error
 
-    payload = request.get_json(silent=True) or {}
+    payload = _json_object()
     include_locked = bool(payload.get("include_locked"))
 
     try:
@@ -2080,7 +2148,7 @@ def run_mcp_tool(uid: str, can_write: bool, name: str, arguments: dict):
 
     if name == "list_todos":
         project = str(arguments.get("project") or "").strip() or None
-        todos = fetch_incomplete_todos_for_uid(uid, project)
+        todos = fetch_incomplete_todos_for_uid(uid, project, get_claude_include_locked_notes(uid))
         return json.dumps({"count": len(todos), "todos": todos}, ensure_ascii=False)
 
     if name == "create_note":
@@ -2140,6 +2208,8 @@ def run_mcp_tool(uid: str, can_write: bool, name: str, arguments: dict):
     if name == "delete_note":
         note_id = _mcp_note_id_arg(arguments)
         _mcp_require_unlocked_note(uid, note_id, "削除")
+        if subtree_has_locked_note(uid, note_id) and not get_claude_include_locked_notes(uid):
+            raise McpToolError("下の階層に鍵付きメモがあるため削除できません。アプリの「Claude連携」設定で許可するか、アプリから削除してください。")
         if not delete_note_for_uid(uid, note_id):
             raise McpToolError("指定されたメモが見つかりません。")
         return json.dumps({"id": note_id, "moved_to_trash": True}, ensure_ascii=False)
@@ -2222,6 +2292,9 @@ def handle_mcp_message(uid: str, can_write: bool, message):
     return _mcp_error(request_id, _JSONRPC_METHOD_NOT_FOUND, f"未対応のメソッドです: {method}")
 
 
+_MCP_MAX_BATCH = 20
+
+
 @app.post("/mcp")
 def api_mcp():
     """MCP（Model Context Protocol）のHTTP入口。Claude Codeから
@@ -2237,6 +2310,9 @@ def api_mcp():
         return jsonify(_mcp_error(None, _JSONRPC_PARSE_ERROR, "JSONを解釈できませんでした。")), 400
 
     messages = payload if isinstance(payload, list) else [payload]
+    if len(messages) > _MCP_MAX_BATCH:
+        # 1回のリクエストで全メモの読み込みを何千回もさせないための上限
+        return jsonify(_mcp_error(None, _JSONRPC_INVALID_REQUEST, f"一度に送れるのは{_MCP_MAX_BATCH}件までです。")), 400
     responses = [response for response in (handle_mcp_message(uid, can_write, m) for m in messages) if response]
 
     if not responses:
@@ -2635,7 +2711,7 @@ def api_agent_send():
     if error is not None:
         return error
 
-    payload = (request.get_json(silent=True) or {}) if request.is_json else request.form
+    payload = (_json_object()) if request.is_json else request.form
     text = str(payload.get("text") or "").strip()
     chat_id = str(payload.get("chat_id") or "").strip()
     try:
@@ -2773,7 +2849,7 @@ def api_agent_report():
     if data.get("cancelled"):
         return _agent_stopped_response()
 
-    payload = request.get_json(silent=True) or {}
+    payload = _json_object()
     kind = str(payload.get("kind") or "")
     text = str(payload.get("text") or "").strip()
     if kind not in ("progress", "question", "result") or not text:
@@ -2853,7 +2929,7 @@ def api_claude_connect_mcp_command():
 @app.post("/api/v1/claude-connect/exchange")
 def api_claude_connect_exchange():
     """ペアリングコードを、実際のAPIトークンと引き換える（ログイン不要、コード自体が認証）。"""
-    payload = request.get_json(silent=True) or {}
+    payload = _json_object()
     code = str(payload.get("code") or "").strip()
     if not code.isdigit() or len(code) != _CLAUDE_PAIRING_CODE_LENGTH:
         return jsonify(error="コードが正しくありません。"), 400, {"Cache-Control": "no-store"}
@@ -2924,6 +3000,42 @@ def api_claude_connect_revoke():
     response = jsonify(connected=False)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.post("/api/v1/account/delete-data")
+def api_account_delete_data():
+    """アカウント削除のとき、usersドキュメント本体をサーバー側で消す。
+
+    usersドキュメントには有料プランの状態・AIの利用回数・Claude連携の鍵が入るため、
+    Firestoreのルールで画面側からは書き換え・削除できないようにしている。
+    （画面側から消せると、利用回数の上限を消して何度でもAIを使えてしまう）
+    Claude連携の鍵もここで失効させる（アカウントを消した後に鍵だけ生き残らないように）。
+    有料プランが続いている場合は、請求が止まらないまま消えてしまうので先に解約してもらう。"""
+    uid, auth_error = verify_firebase_id_token()
+    if auth_error is not None:
+        return auth_error
+
+    try:
+        user_data = _read_user_data(uid)
+        subscription = user_data.get("subscription")
+        if (
+            isinstance(subscription, dict)
+            and subscription.get("status") in _PRO_ACTIVE_STATUSES
+            and not subscription.get("cancel_at_period_end")
+        ):
+            return (
+                jsonify(error="有料プランが続いています。先にアカウント画面の「プランの管理」から解約してから、アカウントを削除してください。"),
+                409,
+                {"Cache-Control": "no-store"},
+            )
+        for connection in _load_claude_connections(user_data):
+            _delete_connection_tokens(connection)
+        get_firestore_client().collection("users").document(uid).delete()
+    except Exception:
+        app.logger.exception("アカウントのデータ削除に失敗しました。")
+        return jsonify(error="アカウントのデータを削除できませんでした。時間をおいてもう一度お試しください。"), 502, {"Cache-Control": "no-store"}
+
+    return jsonify(deleted=True), 200, {"Cache-Control": "no-store"}
 
 
 # ── アプリ内のAIアシスタント（「AIに頼む」） ───────────────────────────────
@@ -3067,11 +3179,10 @@ def consume_generate_quota(uid: str) -> int:
     return bump(db.transaction())
 
 
-def _check_ai_generate_access():
-    """ログイン済みで、今日の回数が残っているかを確かめる。通れなければ(レスポンス)を返す。"""
-    uid, err = verify_firebase_id_token()
-    if err:
-        return err
+def _consume_ai_generate_quota(uid: str):
+    """今日の回数を1回使う。残っていなければ(レスポンス)を返す。
+    入力の確認（空のテーマ・未対応のファイル）が済んでから呼ぶ。先に呼ぶと、
+    入力ミスで400を返したときにも1回分減ってしまう。"""
     try:
         consume_generate_quota(uid)
     except GenerateLimitError:
@@ -3218,6 +3329,12 @@ def run_assistant_tool(uid: str, name: str, arguments: dict, actions: list) -> s
     if name == "list_notes":
         notes = filter_notes_for_mcp(fetch_all_notes_for_uid(uid, include_locked=False), arguments or {})
         return json.dumps({"count": len(notes), "notes": notes}, ensure_ascii=False)
+
+    if name == "list_todos":
+        # 鍵付きメモの本文は、Claude連携の設定に関係なくAIへ渡さない。
+        project = str((arguments or {}).get("project") or "").strip() or None
+        todos = fetch_incomplete_todos_for_uid(uid, project, include_locked=False)
+        return json.dumps({"count": len(todos), "todos": todos}, ensure_ascii=False)
 
     if name in ("update_note", "move_note"):
         note_id = _mcp_note_id_arg(arguments)
@@ -3557,7 +3674,7 @@ def api_assistant():
     if auth_error is not None:
         return auth_error
 
-    payload = request.get_json(silent=True) or {}
+    payload = _json_object()
     message = str(payload.get("message") or "").strip()
     if not message:
         return jsonify(error="頼みたいことを入力してください。"), 400, {"Cache-Control": "no-store"}
@@ -3592,13 +3709,16 @@ def api_assistant():
 
 @app.post("/api/ai-note")
 def api_ai_note():
-    denied = _check_ai_generate_access()
-    if denied:
-        return denied
+    uid, auth_error = verify_firebase_id_token()
+    if auth_error:
+        return auth_error
     try:
         prompt, image_part = get_ai_input_from_request()
     except ValueError as e:
         return jsonify(error=str(e)), 400
+    denied = _consume_ai_generate_quota(uid)
+    if denied:
+        return denied
 
     try:
         client = create_gemini_client()
@@ -3625,13 +3745,16 @@ def api_ai_note():
 
 @app.post("/api/ai-mindmap")
 def api_ai_mindmap():
-    denied = _check_ai_generate_access()
-    if denied:
-        return denied
+    uid, auth_error = verify_firebase_id_token()
+    if auth_error:
+        return auth_error
     try:
         prompt, image_part = get_ai_input_from_request()
     except ValueError as e:
         return jsonify(error=str(e)), 400
+    denied = _consume_ai_generate_quota(uid)
+    if denied:
+        return denied
 
     try:
         client = create_gemini_client()
@@ -3880,7 +4003,10 @@ def api_billing_webhook():
         elif kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
             uid = (obj.get("metadata") or {}).get("uid")
             if uid:
-                save_subscription(uid, obj)
+                # Stripeの通知は届く順番が保証されない。通知に入っている（古いかもしれない）
+                # 状態ではなく、いまの最新の状態を取り直して保存する。
+                latest = _stripe().Subscription.retrieve(obj["id"])
+                save_subscription(uid, latest.to_dict() if hasattr(latest, "to_dict") else latest)
     except Exception:
         # Stripeは失敗すると送り直してくれる
         app.logger.exception("Stripeの通知の処理に失敗しました。")
