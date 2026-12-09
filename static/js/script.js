@@ -4205,8 +4205,8 @@ function mapListEntryFromMindMap(map) {
 function mindMapSavedStatus(map) {
   if (!map) return "保存済み";
   return map.sync_enabled
-    ? `保存済み・${getSyncPairStyle(map.id).label}でメモと同期 ${map.updated_at}`
-    : `保存済み ${map.updated_at}`;
+    ? `保存済み・${getSyncPairStyle(map.id).label}でメモと同期 ${formatNoteDateTime(map.updated_at)}`
+    : `保存済み ${formatNoteDateTime(map.updated_at)}`;
 }
 
 function getLinkedMindMapIdForNote(note) {
@@ -8514,7 +8514,7 @@ function renderEditor() {
   const syncDisplayMapId = getNoteSyncDisplayMapId(note);
   const syncStyle = syncDisplayMapId ? getSyncPairStyle(syncDisplayMapId) : null;
   const sync = syncStyle ? ` / ${syncStyle.label}でマインドマップと同期中` : "";
-  els.selectedInfo.textContent = `作成: ${note.created_at} / 更新: ${note.updated_at}${src}${sync}`;
+  els.selectedInfo.textContent = `作成 ${formatNoteDateTime(note.created_at)}　更新 ${formatNoteDateTime(note.updated_at)}${src}${sync}`;
   applySyncPairStyle(els.selectedInfo, syncDisplayMapId, Boolean(syncDisplayMapId));
   renderCollabCaretFlags();
   els.saveStatus.textContent   = readOnly ? "閲覧専用（ホストが編集を制限中）" : "保存済み";
@@ -9611,7 +9611,7 @@ async function saveCurrentEditorNow() {
   }, false);
   const idx = state.data.notes.findIndex(n => n.id === upd.id);
   if (idx >= 0) state.data.notes[idx] = upd;
-  els.saveStatus.textContent = `保存済み ${upd.updated_at}`;
+  els.saveStatus.textContent = `保存済み ${formatNoteDateTime(upd.updated_at)}`;
 }
 
 // ── Note CRUD ─────────────────────────────────────────────────────────────────
@@ -9839,7 +9839,7 @@ function scheduleSave() {
       const idx = state.data.notes.findIndex(n => n.id === upd.id);
       if (idx >= 0) state.data.notes[idx] = upd;
       renderTree();
-      els.saveStatus.textContent = `保存済み ${upd.updated_at}`;
+      els.saveStatus.textContent = `保存済み ${formatNoteDateTime(upd.updated_at)}`;
       updateUndoButton();
     } catch (e) { els.saveStatus.textContent = "保存失敗"; showToast(e.message); }
   }, 600);
@@ -12443,6 +12443,14 @@ async function deleteSelectedMindMapNode() {
   renderMindMap();
   scheduleMindMapSave();
   showToast(removesSyncRoot ? "同期を解除してノードを削除しました。" : "ノードを削除しました。");
+}
+
+// メモの作成・更新日時を、手元の時刻で「2026/12/09 14:44」の形にする
+function formatNoteDateTime(iso) {
+  const d = new Date(iso || "");
+  if (Number.isNaN(d.getTime())) return String(iso || "");
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function formatListDate(iso) {
