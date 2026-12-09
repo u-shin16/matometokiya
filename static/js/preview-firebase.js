@@ -36,6 +36,23 @@
         source_file: null, media: [], pinned: false, checked: !!checked, checked_at: checked ? iso(minAgo) : null,
       });
     }
+    const mm = (id, parent, title, order, x, y, fill) => ({ id, parent_id: parent, title, order, x, y, collapsed: false, fill_color: fill || null, border_color: null, link_color: null, memo: "" });
+    put(`users/${UID}/mindmaps/m1`, {
+      id: "m1", title: "京都旅行", created_at: iso(60 * 24 * 3), updated_at: iso(10), selected_node_id: "r",
+      source_note_id: null, source_note_title: "", source_node_id: null, sync_enabled: false, notes_synced_at: null,
+      nodes: [
+        mm("r", null, "京都旅行", 1000, null, null),
+        mm("a", "r", "行きたい場所", 1000, null, null),
+        mm("a1", "a", "清水寺", 1000, null, null, "#f9c2d9"),
+        mm("a2", "a", "哲学の道", 2000, null, null, "#f9c2d9"),
+        mm("b", "r", "持ち物", 2000, null, null),
+        mm("b1", "b", "充電器", 1000, null, null, "#a9d3ee"),
+        mm("b2", "b", "折りたたみ傘", 2000, null, null, "#a9d3ee"),
+        mm("c", "r", "予算", 3000, null, null),
+        mm("c1", "c", "1人 4万円", 1000, null, null, "#b9e0a5"),
+        mm("d", "r", "決めること", 4000, null, null),
+      ],
+    });
     put(`users/${UID}/todos/t1`, { id: "t1", text: "宿を予約する", done: false, note_id: "n2", created_at: iso(30) });
     put(`users/${UID}/todos/t2`, { id: "t2", text: "新幹線を調べる", done: false, note_id: "n2", created_at: iso(20) });
     put(`users/${UID}/quick_memos/q1`, { id: "q1", title: "電話する", content: "<p>歯医者に予約の電話</p>", created_at: iso(90), updated_at: iso(90) });

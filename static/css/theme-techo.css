@@ -627,3 +627,928 @@ input[type="range"] {
     border-color: var(--desk-line) !important;
   }
 }
+
+/* ---------- マインドマップ：方眼の手帳に貼った付箋 ---------- */
+.mindmap-link {
+  stroke-width: 2 !important;
+  stroke-dasharray: none;
+  opacity: 0.85;
+}
+
+.mindmap-node {
+  --tilt: -1.2deg;
+  border-radius: 2px !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  color: var(--mindmap-node-text, var(--ink)) !important;
+  font-family: var(--hand) !important;
+  font-weight: 600 !important;
+  font-size: 15px !important;
+  padding: 14px 12px 12px !important;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.08),
+    0 8px 12px -6px rgba(60, 45, 20, 0.35) !important;
+  transform: translate(-50%, -50%) rotate(var(--tilt)) !important;
+  transition: box-shadow 0.15s ease;
+}
+
+.mindmap-node:nth-child(3n) { --tilt: 1deg; }
+.mindmap-node:nth-child(3n + 1) { --tilt: -0.6deg; }
+.mindmap-node:nth-child(4n + 2) { --tilt: 1.6deg; }
+
+/* 中心のテーマは大きめの付箋に、マスキングテープを貼る */
+.mindmap-node.is-root {
+  --tilt: 0deg;
+  min-height: 74px !important;
+  font-size: 17px !important;
+  color: var(--mindmap-node-text, var(--ink)) !important;
+}
+
+.mindmap-node.is-root .mindmap-node-title {
+  -webkit-text-stroke: 0 !important;
+}
+
+.mindmap-node.is-root::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 64px;
+  height: 18px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(169, 211, 238, 0.75);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
+}
+
+.mindmap-node:hover {
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.08),
+    0 14px 18px -8px rgba(60, 45, 20, 0.45) !important;
+}
+
+/* 選んでいる付箋：赤ペンで囲む */
+.mindmap-node.is-selected {
+  outline: 2px solid var(--pen-red) !important;
+  outline-offset: 4px;
+}
+
+.mindmap-node.is-dragging {
+  --tilt: 3deg;
+  box-shadow: 0 20px 26px -10px rgba(60, 45, 20, 0.5) !important;
+}
+
+.mindmap-node-edit {
+  border-radius: 2px !important;
+  border: 0 !important;
+  background: #fff3b8 !important;
+  color: var(--ink) !important;
+  font-family: var(--hand) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 0 0 2px var(--pen-red) !important;
+}
+
+.mindmap-node-edit.is-root {
+  background: #f7dd7a !important;
+  color: var(--ink) !important;
+}
+
+.mindmap-add-child-btn {
+  color: var(--ink-soft) !important;
+}
+
+.mindmap-node-count {
+  font-family: var(--en);
+  border-radius: 2px !important;
+  background: var(--paper) !important;
+  color: var(--ink-soft) !important;
+  border: 1px solid var(--paper-line) !important;
+}
+
+/* =========================================================================
+   画面ごとの作り込み（2026-12-09 ゆーしん「色を付けただけに見える。全部の画面をデザインに合わせて」）
+   共通の形：ノートの1ページ。左に赤い余白線、上にインデックスのつめ（英字の見出し）、
+   題名は手書きの字に黄色いマーカー。閉じるは文字の「閉じる」。
+   ========================================================================= */
+
+/* ---------- 共通：ダイアログ＝ノートの1ページ ---------- */
+.note-grid-dialog,
+.app-management-dialog,
+.templates-dialog,
+.memo-settings-panel,
+.mindmap-settings-panel,
+.mindmap-node-settings-panel,
+.note-ai-panel .mindmap-ai-dialog,
+.mindmap-ai-panel .mindmap-ai-dialog {
+  background-color: var(--paper) !important;
+  background-image:
+    linear-gradient(90deg, transparent 30px, rgba(192, 57, 43, 0.35) 30px, rgba(192, 57, 43, 0.35) 31px, transparent 31px, transparent 34px, rgba(192, 57, 43, 0.35) 34px, rgba(192, 57, 43, 0.35) 35px, transparent 35px),
+    radial-gradient(var(--paper-dot) 1px, transparent 1.2px) !important;
+  background-size: 100% 100%, 22px 22px !important;
+  padding-left: 52px !important;
+  border-radius: 3px !important;
+  border: 0 !important;
+}
+
+/* 上のつめ（どの画面かを英字で） */
+.note-grid-dialog::before,
+.app-management-dialog::before,
+.templates-dialog::before,
+.memo-settings-panel::before,
+.mindmap-settings-panel::before,
+.mindmap-node-settings-panel::before {
+  position: absolute;
+  top: 0;
+  left: 52px;
+  padding: 5px 14px 6px;
+  border-radius: 0 0 4px 4px;
+  background: var(--tab, var(--tab-blue));
+  color: #fff;
+  font-family: var(--en);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  line-height: 1;
+}
+
+/* つめの分だけ上を空ける */
+.note-grid-dialog,
+.app-management-dialog,
+.templates-dialog,
+.memo-settings-panel,
+.mindmap-settings-panel,
+.mindmap-node-settings-panel {
+  padding-top: 40px !important;
+}
+
+#appManagementDialog::before { content: "SETTINGS"; --tab: #2a2622; }
+#appAccountDialog::before { content: "ACCOUNT"; --tab: #c0392b; }
+#appHowToDialog::before { content: "HOW TO"; --tab: #5f9a6b; }
+#appInfoDialog::before { content: "INFO"; --tab: #a08f72; }
+#appCollabDialog::before { content: "TOGETHER"; --tab: #4f8fb8; }
+#noteGridDialog::before { content: "INDEX"; --tab: #4f8fb8; }
+#noteHistoryDialog::before { content: "HISTORY"; --tab: #a08f72; }
+#trashDialog::before { content: "TRASH"; --tab: #7a7064; }
+#noteTodoDialog::before { content: "TO DO"; --tab: #c0392b; }
+#quickMemoDialog::before { content: "QUICK"; --tab: #e2a23b; }
+.templates-dialog::before { content: "TEMPLATE"; --tab: #5f9a6b; }
+.memo-settings-panel::before { content: "TOOLS"; --tab: #2a2622; }
+.mindmap-settings-panel::before { content: "MAP"; --tab: #4f8fb8; }
+.mindmap-node-settings-panel::before { content: "NOTE"; --tab: #e2a23b; }
+
+/* 見出し：手書きの字＋黄色いマーカー */
+.templates-head,
+.settings-panel-head,
+.mindmap-node-settings-head {
+  border-bottom: 1px solid var(--ink) !important;
+  padding-bottom: 10px !important;
+  margin-bottom: 18px !important;
+  align-items: center !important;
+}
+
+.templates-title,
+.settings-panel-head p,
+.settings-panel-head h2,
+.mindmap-node-settings-title {
+  font-family: var(--hand) !important;
+  font-weight: 600 !important;
+  font-size: 24px !important;
+  color: var(--ink) !important;
+  background: linear-gradient(transparent 62%, var(--marker) 62%);
+  display: inline-block;
+  padding: 0 4px;
+  margin: 0 !important;
+}
+
+/* 閉じる・戻る：丸い箱をやめて文字に */
+.templates-close[title="閉じる"],
+.mindmap-node-settings-close,
+.settings-panel-close,
+#memoSettingsClose,
+#mindMapSettingsClose {
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  padding: 4px 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink-soft) !important;
+  font-size: 0 !important;
+}
+
+.templates-close[title="閉じる"]::after,
+.mindmap-node-settings-close::after,
+.settings-panel-close::after,
+#memoSettingsClose::after,
+#mindMapSettingsClose::after {
+  content: "閉じる";
+  font-size: 13px;
+  border-bottom: 1px solid currentColor;
+}
+
+.templates-close[title="閉じる"]:hover,
+.mindmap-node-settings-close:hover,
+#memoSettingsClose:hover,
+#mindMapSettingsClose:hover {
+  color: var(--pen-red) !important;
+}
+
+.app-management-back {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 0 !important;
+  width: auto !important;
+  padding: 0 10px 0 0 !important;
+  color: var(--ink-soft) !important;
+}
+
+.app-management-back::after {
+  content: "‹ もどる";
+  font-size: 13px;
+}
+
+/* セクションの見出し：英字の小見出し＋点線 */
+.settings-section-title,
+.templates-section-title {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--hand) !important;
+  font-size: 14px !important;
+  letter-spacing: 0.06em !important;
+  color: var(--ink) !important;
+  margin: 18px 0 10px !important;
+}
+
+.settings-section-title::after,
+.templates-section-title::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px dotted #c6b9a3;
+}
+
+/* ---------- アプリ設定：目次 ---------- */
+.app-management-menu {
+  counter-reset: toc;
+  display: block !important;
+}
+
+.app-management-menu-btn {
+  counter-increment: toc;
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 14px !important;
+  width: 100%;
+  padding: 14px 0 !important;
+  border-bottom: 1px dotted #c6b9a3 !important;
+  text-decoration: none;
+  color: var(--ink) !important;
+}
+
+.app-management-menu-btn::before {
+  content: counter(toc, decimal-leading-zero);
+  font-family: var(--en);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--ink-faint);
+  min-width: 30px;
+}
+
+.app-management-menu-btn strong {
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 18px;
+  display: block;
+}
+
+.app-management-menu-btn small {
+  color: var(--muted) !important;
+  font-size: 12px;
+}
+
+.app-management-menu-btn:hover::before,
+.app-management-menu-btn:hover strong {
+  color: var(--pen-red);
+}
+
+.app-management-menu-arrow {
+  margin-left: auto;
+  font-family: var(--en);
+  color: var(--ink-faint) !important;
+}
+
+/* ---------- アカウント：会員証・切り取り線・チケット・付箋 ---------- */
+.app-account-summary {
+  position: relative;
+  display: flex !important;
+  gap: 18px !important;
+  align-items: center !important;
+  padding: 34px 20px 20px !important;
+  background: #fff !important;
+  border: 1.5px solid var(--ink) !important;
+  border-radius: 6px !important;
+  box-shadow: 4px 4px 0 var(--paper-line) !important;
+}
+
+.app-account-summary::before {
+  content: "MEMBER CARD　まとめときや";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 5px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--en);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  border-radius: 4px 4px 0 0;
+}
+
+.app-account-avatar {
+  width: 64px !important;
+  height: 64px !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  border: 2px solid var(--pen-red) !important;
+  color: var(--pen-red) !important;
+  font-family: var(--hand);
+  font-size: 26px !important;
+  transform: rotate(-8deg);
+  box-shadow: none !important;
+}
+
+.app-account-name {
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 22px !important;
+  margin: 0 0 2px !important;
+}
+
+.app-account-email {
+  font-family: var(--en);
+  letter-spacing: 0.04em;
+  color: var(--ink-soft) !important;
+}
+
+.app-account-status {
+  display: inline-block;
+  margin-top: 6px !important;
+  padding: 1px 8px;
+  border: 1.5px solid var(--pen-red);
+  color: var(--pen-red) !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  transform: rotate(-3deg);
+}
+
+.app-account-actions {
+  display: block !important;
+  margin-top: 14px;
+}
+
+.app-account-action-btn {
+  display: block;
+  width: 100%;
+  text-align: left !important;
+  padding: 12px 2px !important;
+  border: 0 !important;
+  border-bottom: 1px dotted #c6b9a3 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+
+.app-account-action-btn:hover {
+  color: var(--pen-red) !important;
+  padding-left: 6px !important;
+}
+
+/* 危ないボタンは、きりとり線の向こうに */
+.app-account-actions .app-account-action-btn.danger {
+  margin-top: 26px;
+  position: relative;
+  border-top: 1px dashed var(--ink-faint) !important;
+  color: var(--pen-red) !important;
+  padding-top: 22px !important;
+}
+
+.app-account-actions .app-account-action-btn.danger::before {
+  content: "きりとり線";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 10px;
+  background: var(--paper);
+  color: var(--ink-faint);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+}
+
+/* プラン：ミシン目のあるチケット */
+.app-account-plan {
+  position: relative;
+  margin-top: 22px !important;
+  padding: 16px 20px 16px 28px !important;
+  background: #fff !important;
+  border: 1.5px dashed var(--ink-faint) !important;
+  border-radius: 4px !important;
+}
+
+.app-account-plan::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--paper);
+  border-right: 1.5px dashed var(--ink-faint);
+}
+
+.app-account-plan .settings-section-title {
+  margin-top: 0 !important;
+  font-family: var(--en) !important;
+  letter-spacing: 0.2em !important;
+  color: var(--ink-faint) !important;
+}
+
+#appAccountPlanStatus {
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 20px !important;
+  color: var(--ink) !important;
+}
+
+.app-account-plan-detail {
+  color: var(--ink-soft) !important;
+  font-size: 13px !important;
+}
+
+#appAccountPlanUpgradeBtn {
+  margin-top: 10px;
+  text-align: center !important;
+  padding: 11px !important;
+  background: var(--pen-red) !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  font-weight: 700 !important;
+}
+
+/* Claude連携：テープで貼った付箋 */
+.app-account-claude {
+  position: relative;
+  margin-top: 30px !important;
+  padding: 22px 20px 16px !important;
+  background: #fff3b8 !important;
+  border: 0 !important;
+  border-radius: 2px !important;
+  box-shadow: 0 8px 12px -6px rgba(60, 45, 20, 0.35) !important;
+  transform: rotate(-0.6deg);
+}
+
+.app-account-claude::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 70px;
+  height: 18px;
+  transform: translateX(-50%) rotate(2deg);
+  background: rgba(169, 211, 238, 0.8);
+}
+
+.app-account-claude .settings-section-title {
+  margin-top: 0 !important;
+}
+
+.app-account-claude .settings-section-title::after {
+  border-bottom-color: #d8c27a;
+}
+
+#claudeConnectMcpBtn {
+  background: var(--ink) !important;
+  color: #fff3b8 !important;
+  text-align: center !important;
+  border-radius: 3px !important;
+  border: 0 !important;
+  padding: 10px !important;
+  margin-top: 6px;
+}
+
+.app-account-claude-mcp-command {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace !important;
+  background: var(--ink) !important;
+  color: #f4efe3 !important;
+  border-radius: 2px !important;
+}
+
+/* ---------- 使い方：番号を手書きの丸で ---------- */
+.app-howto-tabs {
+  border-bottom: 1px solid var(--ink) !important;
+  gap: 4px !important;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+.app-howto-tab {
+  border-radius: 4px 4px 0 0 !important;
+  border: 1px solid var(--paper-line) !important;
+  border-bottom: 0 !important;
+  background: var(--paper-2) !important;
+  color: var(--ink-soft) !important;
+  box-shadow: none !important;
+  padding: 8px 18px !important;
+}
+
+.app-howto-tab[aria-selected="true"] {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+}
+
+.app-howto-section h2 {
+  font-family: var(--hand) !important;
+  font-weight: 600 !important;
+  font-size: 18px !important;
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-howto-section h2 span {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 50% !important;
+  border: 2px solid var(--pen-red) !important;
+  background: transparent !important;
+  color: var(--pen-red) !important;
+  font-family: var(--en);
+  display: inline-grid !important;
+  place-items: center;
+  transform: rotate(-6deg);
+  box-shadow: none !important;
+}
+
+.app-howto-section {
+  border: 0 !important;
+  border-bottom: 1px dotted #c6b9a3 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.app-howto-section p {
+  line-height: 1.9 !important;
+  color: var(--ink-soft) !important;
+}
+
+/* ---------- メモ設定・マップ設定：道具箱（ラベルを貼った引き出し） ---------- */
+.settings-action-grid {
+  gap: 8px !important;
+}
+
+.settings-action-btn {
+  position: relative;
+  min-height: 42px !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  padding: 8px 12px 8px 16px !important;
+  background: #fff !important;
+  border: 1px solid var(--paper-line) !important;
+  border-radius: 2px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--ink) !important;
+  box-shadow: 0 1px 0 var(--paper-line) !important;
+}
+
+.settings-action-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  background: var(--tab-blue);
+}
+
+.settings-section:nth-of-type(2) .settings-action-btn::before { background: #5f9a6b; }
+.settings-section:nth-of-type(3) .settings-action-btn::before { background: #e2a23b; }
+.settings-section:nth-of-type(4) .settings-action-btn::before { background: #a08f72; }
+
+.settings-action-btn:hover {
+  border-color: var(--ink) !important;
+  transform: translateX(2px);
+}
+
+.settings-action-btn.danger,
+#deleteBtn,
+#mindMapDeleteBtn {
+  color: var(--pen-red) !important;
+}
+
+.settings-action-btn.danger::before,
+#deleteBtn::before,
+#mindMapDeleteBtn::before {
+  background: var(--pen-red) !important;
+}
+
+/* ---------- 一覧・履歴・ゴミ箱・クイックメモ：カードを付箋・情報カードに ---------- */
+.note-grid-items {
+  gap: 18px !important;
+}
+
+.note-grid-card {
+  position: relative;
+  background: #fff !important;
+  border: 0 !important;
+  border-top: 6px solid var(--card-top, var(--tab-blue)) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 1px 1px rgba(0,0,0,0.08), 0 10px 14px -10px rgba(60,45,20,0.45) !important;
+  background-image: repeating-linear-gradient(transparent 0, transparent 23px, #eef3f6 23px, #eef3f6 24px) !important;
+  background-position: 0 44px !important;
+}
+
+.note-grid-card:nth-child(4n + 2) { --card-top: #c0392b; }
+.note-grid-card:nth-child(4n + 3) { --card-top: #5f9a6b; }
+.note-grid-card:nth-child(4n + 4) { --card-top: #e2a23b; }
+
+#quickMemoItems .note-grid-card {
+  background: #fff3b8 !important;
+  background-image: none !important;
+  border-top: 0 !important;
+  transform: rotate(-0.8deg);
+}
+
+#quickMemoItems .note-grid-card:nth-child(2n) {
+  background: #f9d3e2 !important;
+  transform: rotate(0.8deg);
+}
+
+#trashItems .note-grid-card {
+  --card-top: #9a9083;
+  opacity: 0.85;
+  filter: grayscale(0.4);
+}
+
+.note-grid-card:hover {
+  box-shadow: 0 1px 1px rgba(0,0,0,0.08), 0 16px 20px -10px rgba(60,45,20,0.5) !important;
+  transform: translateY(-2px);
+}
+
+.note-grid-card-title {
+  font-size: 17px !important;
+}
+
+.note-grid-card-preview {
+  color: var(--ink-soft) !important;
+  line-height: 24px !important;
+}
+
+/* クイックメモの入力欄：罫線の紙 */
+.quick-memo-form textarea,
+#quickMemoInput {
+  background-color: #fff !important;
+  background-image: repeating-linear-gradient(transparent 0, transparent 29px, #e2ebf0 29px, #e2ebf0 30px) !important;
+  line-height: 30px !important;
+  border: 1px solid var(--paper-line) !important;
+  border-radius: 2px !important;
+  padding: 0 12px !important;
+  font-size: 15px !important;
+}
+
+/* TODO：チェックリスト */
+#noteTodoDialog .note-grid-items,
+#noteTodoItems {
+  display: block !important;
+}
+
+/* ---------- AI・Claudeの会話：便せん ---------- */
+.ai-assistant-log,
+.agent-log {
+  background: #fff !important;
+  background-image: repeating-linear-gradient(transparent 0, transparent 27px, #eef3f6 27px, #eef3f6 28px) !important;
+  border: 1px solid var(--paper-line) !important;
+  border-radius: 2px !important;
+}
+
+.ai-mode-tabs {
+  background: transparent !important;
+  border-bottom: 1px solid var(--ink) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 4px !important;
+}
+
+.ai-mode-tabs button,
+.ai-mode-tab {
+  border-radius: 4px 4px 0 0 !important;
+  background: var(--paper-2) !important;
+  color: var(--ink-soft) !important;
+  border: 1px solid var(--paper-line) !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+
+.ai-mode-tabs button[aria-selected="true"],
+.ai-mode-tab[aria-selected="true"] {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+}
+
+.ai-assistant-quick button {
+  border-radius: 999px !important;
+  background: #fff !important;
+  border: 1px solid var(--paper-line) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+
+.ai-assistant-quick button:hover {
+  border-color: var(--ink) !important;
+}
+
+/* ---------- 右クリックのメニュー・共同作業：小さな紙片 ---------- */
+.context-menu {
+  padding: 6px !important;
+  background: #fff !important;
+  border: 1px solid var(--paper-line) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 12px 24px -10px rgba(60,45,20,0.45) !important;
+}
+
+.ctx-item {
+  border-radius: 0 !important;
+  border-bottom: 1px dotted #e2d8c6 !important;
+}
+
+.ctx-item:hover {
+  background: rgba(247, 221, 122, 0.35) !important;
+}
+
+.ctx-danger {
+  color: var(--pen-red) !important;
+}
+
+/* ---------- ログイン：手帳の表紙 ---------- */
+.auth-overlay {
+  background: var(--desk) !important;
+}
+
+.auth-dialog {
+  position: relative;
+  padding: 0 !important;
+  overflow: hidden;
+  background: #36505f !important;
+  border-radius: 6px 10px 10px 6px !important;
+  box-shadow: inset 10px 0 0 rgba(0,0,0,0.18), 0 30px 60px rgba(0,0,0,0.45) !important;
+}
+
+.auth-dialog > * {
+  margin-left: 0;
+}
+
+.auth-dialog::before {
+  content: "";
+  display: block;
+  height: 18px;
+}
+
+
+.auth-dialog {
+  padding: 28px 34px 30px 44px !important;
+}
+
+.auth-dialog .auth-eyebrow {
+  display: inline-block;
+  background: var(--paper);
+  color: var(--ink) !important;
+  font-family: var(--hand);
+  font-size: 20px !important;
+  padding: 10px 22px;
+  border: 1px solid #d7c9ae;
+  box-shadow: 0 2px 0 rgba(0,0,0,0.15);
+  margin-bottom: 18px !important;
+}
+
+.auth-dialog h2,
+.auth-dialog .auth-title,
+.auth-dialog label,
+.auth-dialog .auth-note,
+.auth-dialog .auth-info,
+.auth-dialog .auth-remember span,
+.auth-dialog .auth-divider {
+  color: #e7eef2 !important;
+}
+
+.auth-dialog .auth-link {
+  color: #f7dd7a !important;
+}
+
+.auth-dialog input[type="email"],
+.auth-dialog input[type="password"],
+.auth-dialog input[type="text"] {
+  background: var(--paper) !important;
+  border: 0 !important;
+  border-radius: 2px !important;
+}
+
+.auth-google-btn {
+  background: var(--paper) !important;
+  border: 0 !important;
+  border-radius: 2px !important;
+  color: var(--ink) !important;
+}
+
+.auth-tabs {
+  background: rgba(0,0,0,0.18) !important;
+  border-radius: 2px !important;
+}
+
+.auth-tab {
+  color: #c9d3d8 !important;
+  border-radius: 2px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.auth-tab[aria-selected="true"],
+.auth-tab.is-active,
+.auth-tab.active {
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+}
+
+#authSubmitBtn {
+  background: var(--pen-red) !important;
+  color: #fff !important;
+}
+
+/* ---------- 文字の書式の帯・トースト ---------- */
+.memo-format-bar {
+  background: var(--ink) !important;
+  border: 0 !important;
+  border-radius: 2px !important;
+}
+
+.memo-format-bar button {
+  background: transparent !important;
+  color: var(--paper) !important;
+  border: 1px solid #4a453b !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+.memo-format-bar button:hover {
+  border-color: var(--paper) !important;
+}
+
+.toast {
+  font-family: var(--hand);
+  font-weight: 600;
+  background: #fff3b8 !important;
+  color: var(--ink) !important;
+  border: 0 !important;
+  box-shadow: 0 10px 16px -8px rgba(60,45,20,0.5) !important;
+  transform-origin: center;
+  rotate: -1deg;
+}
+
+/* ゴミ箱を空にする・全履歴を削除：赤い文字の小さなボタン（閉じると間違えないように） */
+#trashEmptyBtn,
+#noteHistoryClearBtn {
+  width: auto !important;
+  height: auto !important;
+  padding: 5px 10px !important;
+  border: 1px solid var(--pen-red) !important;
+  border-radius: 2px !important;
+  background: transparent !important;
+  color: var(--pen-red) !important;
+  font-size: 12px !important;
+  box-shadow: none !important;
+}
+
+/* TODOの削除ボタンが縦に折れないように */
+#noteTodoItems button,
+#noteTodoDialog button {
+  white-space: nowrap;
+}
+
+.app-management-back::after {
+  white-space: nowrap;
+}
+
+.app-management-back {
+  flex: none !important;
+  min-width: max-content !important;
+}

@@ -10733,21 +10733,21 @@ const MINDMAP_ADD_CHILD_OFFSET = 0;
 const MINDMAP_ALIGN_SUBTREE_GAP = 32;
 const MINDMAP_ADD_COLLISION_MARGIN = 14;
 const MINDMAP_ALIGN_NODE_SAFETY_Y = 10;
-const MINDMAP_DEFAULT_NODE_FILL = "#ffffff";
-const MINDMAP_DEFAULT_NODE_BORDER = "#3b82f6";
-const MINDMAP_ROOT_NODE_FILL = "#2563eb";
-const MINDMAP_ROOT_NODE_BORDER = "#3b82f6";
-const MINDMAP_DEFAULT_LINK_COLOR = "#3b82f6";
+const MINDMAP_DEFAULT_NODE_FILL = "#fff3b8";
+const MINDMAP_DEFAULT_NODE_BORDER = "#e8d68a";
+const MINDMAP_ROOT_NODE_FILL = "#f7dd7a";
+const MINDMAP_ROOT_NODE_BORDER = "#e3c65a";
+const MINDMAP_DEFAULT_LINK_COLOR = "#8a7f70";
 const MINDMAP_HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 const MINDMAP_COLOR_PALETTE = [
   { label: "白", value: "#ffffff" },
-  { label: "黒", value: "#111827" },
-  { label: "赤", value: "#ef4444" },
-  { label: "青", value: "#3b82f6" },
-  { label: "黄色", value: "#facc15" },
-  { label: "緑", value: "#22c55e" },
-  { label: "紫", value: "#a855f7" },
-  { label: "ピンク", value: "#ec4899" },
+  { label: "黒", value: "#2a2622" },
+  { label: "赤", value: "#f4a89a" },
+  { label: "青", value: "#a9d3ee" },
+  { label: "黄色", value: "#f7dd7a" },
+  { label: "緑", value: "#b9e0a5" },
+  { label: "紫", value: "#d3bff0" },
+  { label: "ピンク", value: "#f9c2d9" },
 ];
 const MEMO_TEXT_COLOR_PALETTE = [
   ...MINDMAP_COLOR_PALETTE.filter(option => option.value !== "#ffffff"),
@@ -10913,7 +10913,7 @@ function getReadableTextColor(fillColor) {
 function getMindMapNodeTextColor(node) {
   const customFill = normalizeMindMapColor(node?.fill_color);
   if (customFill) return getReadableTextColor(customFill);
-  return node?.parent_id === null ? "#ffffff" : null;
+  return null;
 }
 
 function getMindMapLinkColor(parent, child) {
