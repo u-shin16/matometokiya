@@ -2015,3 +2015,66 @@ input[type="range"] {
     transition: none !important;
   }
 }
+
+/* =========================================================================
+   メモの枠を大きく（2026-12-09）
+   - 左のメモ帳を細くし、右の紙の余白とすき間を詰めて、本文の枠に面積を回す
+   ========================================================================= */
+@media (min-width: 861px) {
+  .app-shell {
+    grid-template-columns: minmax(250px, 26%) minmax(0, 1fr) !important;
+    gap: 20px !important;
+    padding: 4px 22px 18px !important;
+  }
+
+  .sidebar {
+    padding-left: 24px !important;
+    padding-right: 22px !important;
+  }
+
+  .editor {
+    padding: 26px 26px 10px !important;
+  }
+
+  .editor .title-field {
+    margin-bottom: 8px;
+  }
+
+  .editor .selected-info {
+    margin-bottom: 12px !important;
+  }
+
+  .editor .content-input {
+    padding: 18px 26px !important;
+    font-size: 16.5px;
+  }
+
+  .note-head,
+  .mindmap-head {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+}
+
+/* 「どの階層か」と日時を1行にまとめて縦を空ける */
+.editor .breadcrumb {
+  order: 0;
+  display: inline;
+  margin: 0 !important;
+  font-size: 12px;
+}
+
+.editor .selected-info {
+  margin-top: -2px !important;
+}
+
+/* スマホ：本文の枠を画面いっぱいに */
+@media (max-width: 860px) {
+  .editor {
+    padding: 14px 12px 10px !important;
+  }
+
+  .editor .content-input {
+    padding: 14px 16px !important;
+  }
+}
