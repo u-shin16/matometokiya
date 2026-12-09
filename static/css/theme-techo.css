@@ -1,0 +1,629 @@
+/* =========================================================================
+   見開きの手帳（デザイン案D・2026-12-09 試作。本番には未反映）
+   - 机（濃い灰色）の上に、左ページ＝目次（メモ一覧）、右ページ＝本文の手帳を開いた形
+   - 使いやすさ優先：本文はふつうのゴシック体で読みやすく、手書き風の字は題名と見出しだけ
+   - 絵文字・アイコンの字は消して文字だけにする（.btn-icon を非表示）
+   - 機能・ボタンの並びは変えない。style.css の後に読み込み、見た目だけを上書きする
+   ========================================================================= */
+
+:root {
+  --desk: #2f3a40;
+  --desk-2: #3b4950;
+  --desk-line: #4b5a62;
+  --desk-text: #c9d3d8;
+  --paper: #fbf8f1;
+  --paper-2: #f4efe3;
+  --paper-line: #e2d8c6;
+  --paper-dot: #e7e0d2;
+  --ink: #2a2622;
+  --ink-soft: #5c544a;
+  --ink-faint: #a08f72;
+  --pen-red: #c0392b;
+  --marker: #f7dd7a;
+  --tab-blue: #4f8fb8;
+
+  /* 既存の変数を手帳の色に置き換える（これだけで大半の部品が追従する） */
+  --bg: var(--paper);
+  --panel: var(--paper);
+  --panel-soft: var(--paper-2);
+  --text: var(--ink);
+  --muted: #7a7064;
+  --line: var(--paper-line);
+  --primary: #2a2622;
+  --primary-soft: #efe6d3;
+  --danger: var(--pen-red);
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  --hand: "Klee One", "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif;
+  --en: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+
+body {
+  background: var(--desk);
+  font-family: "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+}
+
+/* 絵文字・記号のアイコンは出さない（文字だけにする） */
+.btn-icon:has(+ .btn-label),
+.app-management-menu-icon {
+  display: none !important;
+}
+
+/* 1240px以下で右側のボタンの文字を消す元の指定を打ち消す（絵文字を出さない代わりに文字を残す） */
+.note-head .btn-label,
+.mindmap-head .btn-label {
+  display: inline !important;
+}
+
+/* ---------- 机と見開き ---------- */
+.app-shell {
+  grid-template-columns: minmax(280px, 34%) minmax(0, 1fr);
+  padding: 0 28px 24px;
+  gap: 0;
+  background: var(--desk);
+}
+
+/* 上の帯＝机の上。道具は全部ここに並べる */
+.note-head,
+.mindmap-head {
+  background: var(--desk);
+  border-bottom: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 12px 0;
+  color: var(--desk-text);
+}
+
+.note-head .mindmap-tool-btn,
+.note-head .mindmap-switch-btn,
+.mindmap-head .mindmap-tool-btn,
+.mindmap-head .mindmap-switch-btn,
+.mindmap-head .mindmap-icon-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--desk-text);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.note-head .mindmap-tool-btn:hover,
+.note-head .mindmap-switch-btn:hover,
+.mindmap-head .mindmap-tool-btn:hover,
+.mindmap-head .mindmap-switch-btn:hover {
+  background: var(--desk-2);
+  color: #fff;
+}
+
+.note-head .mindmap-tool-btn[aria-pressed="true"],
+.note-head .mindmap-tool-btn[aria-expanded="true"],
+.mindmap-head .mindmap-tool-btn[aria-pressed="true"],
+.mindmap-head .mindmap-tool-btn[aria-expanded="true"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* マインドマップへ切り替えるボタンだけ、少し目立たせる（紙の色の札） */
+.note-head .mindmap-switch-btn {
+  border-color: var(--desk-line);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ---------- 左ページ：もくじ（メモ一覧） ---------- */
+.sidebar {
+  background: var(--paper);
+  background-image: radial-gradient(var(--paper-dot) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  backdrop-filter: none;
+  border-right: 1px solid #ddd3c2;
+  box-shadow: inset -18px 0 24px -20px rgba(0, 0, 0, 0.25);
+  padding: 32px 30px 24px;
+  border-radius: 4px 0 0 4px;
+}
+
+.brand .eyebrow {
+  font-family: var(--en);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: var(--ink-faint);
+}
+
+.brand h1 {
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 30px;
+  color: var(--ink);
+}
+
+/* 新規メモ・テンプレート・アカウント：大きな青い箱をやめ、下線の文字ボタンに */
+.brand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.icon-btn {
+  width: auto;
+  min-height: 0;
+  padding: 4px 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: none;
+  flex-direction: row;
+}
+
+.icon-btn:hover {
+  color: var(--pen-red);
+  border-bottom-color: var(--pen-red);
+}
+
+#newRootBtn {
+  background: var(--ink);
+  color: var(--paper);
+  border: 0;
+  padding: 7px 14px;
+  border-radius: 3px;
+}
+
+#newRootBtn:hover {
+  background: var(--pen-red);
+  color: #fff;
+}
+
+.search-box {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.search-box input {
+  border: 0;
+  border-bottom: 1px solid #c6b9a3;
+  border-radius: 0;
+  background: transparent;
+  padding: 8px 2px;
+  font-size: 14px;
+}
+
+.search-box input:focus {
+  background: transparent;
+  border-color: var(--ink);
+}
+
+.tree-header {
+  color: var(--ink-faint);
+  font-family: var(--en);
+  letter-spacing: 0.18em;
+  font-size: 13px;
+  border-bottom: 1px solid var(--paper-line);
+  padding-bottom: 6px;
+}
+
+.tree-header span::after {
+  content: "　もくじ";
+  font-family: var(--hand);
+  letter-spacing: 0.05em;
+}
+
+.tree-header span {
+  font-size: 0;
+}
+
+.tree-header span::after {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.tree-row {
+  border-radius: 0 !important;
+  border-bottom: 1px dotted #d6cab4;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tree-row:hover {
+  background: rgba(247, 221, 122, 0.25) !important;
+}
+
+.tree-row.active,
+.tree-row.is-active,
+.tree-row[aria-current="true"],
+.tree-node.active > .tree-row,
+.tree-node.is-active > .tree-row {
+  background: transparent !important;
+  color: var(--pen-red) !important;
+  box-shadow: inset 3px 0 0 var(--pen-red) !important;
+}
+
+.tree-row.active .tree-title,
+.tree-row.is-active .tree-title,
+.tree-node.active > .tree-row .tree-title,
+.tree-node.is-active > .tree-row .tree-title {
+  color: var(--pen-red);
+  font-weight: 700;
+}
+
+.tree-title {
+  color: var(--ink);
+}
+
+.tree-children {
+  border-left: 1px dotted #cdbfa6 !important;
+}
+
+.tree-count-badge {
+  background: transparent !important;
+  color: var(--ink-faint) !important;
+  font-family: var(--en);
+  font-size: 13px;
+}
+
+/* ---------- 右ページ：本文 ---------- */
+.editor {
+  background: var(--paper);
+  background-image: radial-gradient(var(--paper-dot) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  box-shadow: inset 18px 0 24px -20px rgba(0, 0, 0, 0.2);
+  border-radius: 0 4px 4px 0;
+  padding: 36px clamp(28px, 4vw, 56px) 20px;
+}
+
+.breadcrumb {
+  font-family: var(--en);
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.title-input {
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 34px;
+  color: var(--ink);
+  border-bottom: 3px solid var(--marker);
+  padding-bottom: 4px;
+}
+
+.title-input:focus {
+  border-color: var(--pen-red);
+}
+
+.content-input {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  font-size: 16px;
+  line-height: 1.95;
+  color: var(--ink);
+}
+
+.content-input:focus {
+  outline: 1px dashed #d6cab4;
+  outline-offset: 6px;
+}
+
+.content-input h1,
+.content-input h2,
+.content-input h3,
+.content-input .memo-heading,
+.content-input .memo-subheading {
+  font-family: var(--hand);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.content-input mark {
+  background: linear-gradient(transparent 58%, var(--marker) 58%);
+}
+
+.status-bar {
+  border-top: 1px solid var(--paper-line);
+  color: var(--ink-faint);
+  background: transparent;
+}
+
+#saveStatus {
+  border: 1.5px solid var(--pen-red);
+  color: var(--pen-red);
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  display: inline-block;
+  transform: rotate(-4deg);
+}
+
+/* ---------- 書式・メモ設定などのパネル ---------- */
+.memo-settings-panel,
+.memo-format-bar,
+.note-ai-panel .mindmap-ai-dialog,
+.mindmap-ai-panel .mindmap-ai-dialog,
+.context-menu,
+.collab-status-panel {
+  background: var(--paper) !important;
+  border: 1px solid var(--paper-line) !important;
+  border-radius: 4px !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.settings-section-title,
+.templates-section-title {
+  font-family: var(--en);
+  letter-spacing: 0.16em;
+  color: var(--ink-faint) !important;
+}
+
+.settings-action-btn,
+.templates-head button,
+.note-grid-header-actions button {
+  border-radius: 3px !important;
+  background: transparent !important;
+  border: 1px solid var(--paper-line) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+}
+
+.settings-action-btn:hover,
+.templates-head button:hover,
+.note-grid-header-actions button:hover {
+  border-color: var(--ink) !important;
+  background: var(--paper-2) !important;
+}
+
+/* ---------- 一覧・履歴・ゴミ箱・TODO・クイックメモ（紙のカード） ---------- */
+.note-grid-overlay,
+.app-management-overlay,
+.auth-overlay {
+  background: rgba(31, 39, 44, 0.72) !important;
+  backdrop-filter: none !important;
+}
+
+.note-grid-dialog,
+.app-management-dialog,
+.templates-dialog,
+.auth-dialog {
+  background: var(--paper) !important;
+  border-radius: 4px !important;
+  border: 0 !important;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4) !important;
+}
+
+.templates-head h2,
+.note-grid-dialog h2,
+.app-management-dialog h2,
+.auth-dialog h2 {
+  font-family: var(--hand);
+  font-weight: 600;
+}
+
+.note-grid-card {
+  background: #fff !important;
+  border: 1px solid var(--paper-line) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 1px 0 var(--paper-line) !important;
+}
+
+.note-grid-card:hover {
+  border-color: var(--ink) !important;
+}
+
+.note-grid-card-title {
+  font-family: var(--hand);
+  font-weight: 600;
+}
+
+.note-grid-card-date,
+.note-grid-card-path {
+  font-family: var(--en);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint) !important;
+}
+
+.app-management-menu-btn {
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--paper-line) !important;
+  box-shadow: none !important;
+}
+
+.app-management-menu-btn:hover {
+  background: var(--paper-2) !important;
+}
+
+/* ---------- ボタン全般：青い角丸をやめる ---------- */
+button.primary,
+.primary-btn,
+.auth-submit,
+#authSubmitBtn,
+#templateSaveBtn,
+#aiAssistantSend,
+#noteAiGenerateBtn,
+#quickMemoSaveBtn,
+#claudeConnectMcpBtn,
+#appAccountPlanUpgradeBtn {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+}
+
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="password"],
+textarea {
+  border-radius: 3px;
+}
+
+.toast {
+  background: var(--ink) !important;
+  color: var(--paper) !important;
+  border-radius: 3px !important;
+}
+
+/* ---------- マインドマップ：机の上に大きな方眼紙 ---------- */
+.mindmap-overlay {
+  background: var(--desk) !important;
+}
+
+.mindmap-panel {
+  background: var(--desk) !important;
+}
+
+.mindmap-canvas {
+  background-color: var(--paper) !important;
+  background-image: radial-gradient(var(--paper-dot) 1px, transparent 1.2px) !important;
+  background-size: 22px 22px !important;
+  border-radius: 4px;
+}
+
+/* ---------- スマホ：見開きをやめ、1ページにする ---------- */
+@media (max-width: 860px) {
+  .app-shell {
+    padding: 0;
+  }
+
+  /* 上の帯は文字のボタンを横に並べ、はみ出したら横に送る */
+  .note-head {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: calc(8px + env(safe-area-inset-top)) 10px 8px;
+    gap: 2px;
+  }
+
+  .note-nav-btns,
+  .note-head-actions {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+
+  .note-head .mobile-menu-text {
+    display: inline !important;
+  }
+
+  .note-head .mindmap-tool-btn,
+  .note-head .mindmap-switch-btn {
+    padding: 6px 9px;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .editor {
+    border-radius: 0;
+    box-shadow: none;
+    padding: 24px 18px 16px;
+  }
+
+  .sidebar {
+    border-radius: 0;
+  }
+}
+
+/* チェックボックス・切り替えの色を手帳の墨色に */
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--ink);
+}
+
+/* TODOの件数：緑の丸をやめて赤ペンの数字に */
+.note-todo-count,
+.todo-count-badge,
+#noteTodoBtn .badge,
+#noteTodoBtn .count {
+  background: var(--pen-red) !important;
+  color: #fff !important;
+}
+
+/* 一覧カードの小さなボタン（削除など）は文字で出す */
+.note-grid-card-icon-btn {
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 2px 8px !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  border: 1px solid var(--paper-line) !important;
+  font-size: 12px !important;
+  color: var(--ink-soft) !important;
+}
+
+.note-grid-card-icon-btn.danger:hover {
+  color: var(--pen-red) !important;
+  border-color: var(--pen-red) !important;
+}
+
+/* マインドマップの左の欄も紙に */
+.mindmap-sidebar,
+.mindmap-side {
+  background: var(--paper) !important;
+  border-right: 1px solid var(--paper-line) !important;
+}
+
+.mindmap-head .mindmap-tool-btn[aria-pressed="true"],
+.note-head .mindmap-tool-btn[aria-expanded="true"] {
+  color: var(--ink) !important;
+}
+
+/* TODOなどの件数の丸 */
+.collab-status-count {
+  background: var(--pen-red) !important;
+  color: #fff !important;
+}
+
+/* マインドマップの左の欄 */
+.mindmap-tools {
+  background: var(--paper) !important;
+  background-image: radial-gradient(var(--paper-dot) 1px, transparent 1.2px) !important;
+  background-size: 22px 22px !important;
+  border-right: 1px solid var(--paper-line) !important;
+  backdrop-filter: none !important;
+}
+
+.mindmap-tools .brand-title {
+  font-family: var(--hand);
+  font-weight: 600;
+}
+
+/* スマホ：1ページ。上の帯は2段に折り返して文字のボタンを並べる */
+@media (max-width: 860px) {
+  .app-shell {
+    grid-template-columns: 1fr !important;
+  }
+
+  .note-head {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    row-gap: 4px !important;
+  }
+
+  .note-nav-btns,
+  .note-head-actions {
+    flex-wrap: wrap !important;
+    flex: 1 1 100% !important;
+    margin-left: 0 !important;
+  }
+
+  .note-head .mindmap-tool-btn,
+  .note-head .mindmap-switch-btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    padding: 4px 9px !important;
+    font-size: 12px !important;
+  }
+
+  .note-head .mobile-menu-btn {
+    border-color: var(--desk-line) !important;
+  }
+}

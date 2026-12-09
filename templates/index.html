@@ -17,6 +17,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <link rel="manifest" href="{{ url_for('static', filename='site.webmanifest') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=static_version('css/style.css')) }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Barlow+Condensed:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-techo.css', v=static_version('css/theme-techo.css')) }}">
 
   <!-- 起動時、末尾の<script>群が1本ずつ順番にダウンロードされるのを避けるため、
        先読みして並行取得させる（実行順序やタイミングは変えない）。 -->
@@ -186,7 +189,7 @@
             <div class="trash-preview-actions">
               <button id="trashPreviewTreeBtn" class="note-grid-card-icon-btn trash-card-tree-btn" type="button" title="階層を確認" aria-label="階層を確認" hidden>階層</button>
               <button id="trashPreviewRestoreBtn" class="note-grid-card-icon-btn" type="button" title="復元" aria-label="復元">↩</button>
-              <button id="trashPreviewPurgeBtn" class="note-grid-card-icon-btn danger" type="button" title="完全に削除" aria-label="完全に削除">🗑</button>
+              <button id="trashPreviewPurgeBtn" class="note-grid-card-icon-btn danger" type="button" title="完全に削除" aria-label="完全に削除"></button>
             </div>
           </div>
           <p id="trashPreviewTitle" class="trash-preview-title"></p>
@@ -378,7 +381,7 @@
               <span>ファイル（任意）</span>
               <span class="ai-file-row">
                 <input id="noteAiFile" class="ai-file-input" type="file" accept=".txt,.md,.csv,.json,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.webp,.heic,.heif">
-                <button id="noteAiFileViewBtn" class="ai-file-view-btn" type="button" title="添付ファイルを確認" aria-label="添付ファイルを確認" aria-pressed="false" hidden>👁</button>
+                <button id="noteAiFileViewBtn" class="ai-file-view-btn" type="button" title="添付ファイルを確認" aria-label="添付ファイルを確認" aria-pressed="false" hidden></button>
                 <button id="noteAiFileClearBtn" class="ai-file-clear-btn" type="button" title="添付ファイルを外す" aria-label="添付ファイルを外す" hidden>×</button>
               </span>
               <small>画像・文書／10MBまで</small>
@@ -699,16 +702,16 @@
   <div id="mediaContextMenu" class="context-menu" hidden>
     <!-- 画像のみ表示（動画では hidden） -->
     <div id="mediaSizeSection">
-      <button class="ctx-item" data-media-action="copy">📋 コピー</button>
+      <button class="ctx-item" data-media-action="copy">コピー</button>
       <div class="ctx-sep"></div>
       <div class="ctx-section-label">画像サイズ</div>
       <button class="ctx-item" data-media-action="size" data-size="small">↘ 小さく表示 &nbsp;(120px)</button>
       <button class="ctx-item" data-media-action="size" data-size="large">↗ 大きく表示 &nbsp;(100%)</button>
       <div class="ctx-sep"></div>
-      <button class="ctx-item" id="mediaTrimBtn" data-media-action="edit">✎ 詳細・編集</button>
+      <button class="ctx-item" id="mediaTrimBtn" data-media-action="edit">詳細・編集</button>
       <div class="ctx-sep"></div>
     </div>
-    <button class="ctx-item ctx-danger" data-media-action="delete">🗑 削除</button>
+    <button class="ctx-item ctx-danger" data-media-action="delete">削除</button>
   </div>
 
   <!-- ライトボックス（画像クリック時） -->
@@ -1012,7 +1015,7 @@
       </div>
 
       <div id="mindMapExtraLinkContextMenu" class="context-menu" hidden>
-        <button class="ctx-item ctx-danger" data-extra-link-action="delete">🗑　接続を削除</button>
+        <button class="ctx-item ctx-danger" data-extra-link-action="delete">接続を削除</button>
       </div>
 
       <div id="mindMapCanvasContextMenu" class="context-menu" hidden>
@@ -1024,7 +1027,7 @@
       </div>
 
       <div id="mindMapContextMenu" class="context-menu mindmap-context-menu" hidden>
-        <button class="ctx-item" data-mindmap-action="rename">✏️　名前を変更</button>
+        <button class="ctx-item" data-mindmap-action="rename">名前を変更</button>
         <button class="ctx-item" data-mindmap-action="add-child">＋　子ノードを追加</button>
         <button class="ctx-item" data-mindmap-action="convert-note">⇄　メモと同期</button>
         <button class="ctx-item" data-mindmap-action="toggle-children">▾　子を隠す</button>
@@ -1053,7 +1056,7 @@
           <div id="mindMapContextLinkPalette" class="mindmap-context-color-palette" data-mindmap-context-color-palette="link_color" hidden></div>
         </div>
         <div class="ctx-sep"></div>
-        <button class="ctx-item ctx-danger" data-mindmap-action="delete">🗑　削除</button>
+        <button class="ctx-item ctx-danger" data-mindmap-action="delete">削除</button>
       </div>
 
       <div id="mindMapLinkContextMenu" class="context-menu mindmap-context-menu mindmap-link-context-menu" hidden>
@@ -1106,7 +1109,7 @@
               <span>ファイル（任意）</span>
               <span class="ai-file-row">
                 <input id="mindMapAiFile" class="ai-file-input" type="file" accept=".txt,.md,.csv,.json,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.webp,.heic,.heif">
-                <button id="mindMapAiFileViewBtn" class="ai-file-view-btn" type="button" title="添付ファイルを確認" aria-label="添付ファイルを確認" aria-pressed="false" hidden>👁</button>
+                <button id="mindMapAiFileViewBtn" class="ai-file-view-btn" type="button" title="添付ファイルを確認" aria-label="添付ファイルを確認" aria-pressed="false" hidden></button>
                 <button id="mindMapAiFileClearBtn" class="ai-file-clear-btn" type="button" title="添付ファイルを外す" aria-label="添付ファイルを外す" hidden>×</button>
               </span>
               <small>画像・文書／10MBまで</small>
@@ -1200,19 +1203,19 @@
 
   <!-- 右クリックコンテキストメニュー -->
   <div id="contextMenu" class="context-menu" hidden>
-    <button class="ctx-item" data-action="rename">✏️　名前を変更</button>
+    <button class="ctx-item" data-action="rename">名前を変更</button>
     <button class="ctx-item" data-action="add-child">＋　メモを追加</button>
-    <button class="ctx-item" data-action="add-todo">📋　TODOに追加</button>
+    <button class="ctx-item" data-action="add-todo">TODOに追加</button>
     <button class="ctx-item" data-action="convert-mindmap">⇄　マインドマップと同期</button>
-    <button class="ctx-item" data-action="toggle-check">✓　チェックする</button>
-    <button class="ctx-item" data-action="toggle-pin">📌　ピン留め</button>
+    <button class="ctx-item" data-action="toggle-check">チェックする</button>
+    <button class="ctx-item" data-action="toggle-pin">ピン留め</button>
     <button class="ctx-item" data-action="move-sibling-top">↑　最上位へ移動</button>
     <button class="ctx-item" data-action="move-sibling-bottom">↓　最下位へ移動</button>
-    <button class="ctx-item" data-action="open-lock" hidden>🔑　鍵を開ける</button>
-    <button class="ctx-item" data-action="toggle-lock">🔒　鍵をかける</button>
-    <button class="ctx-item" data-action="relock-note" hidden>🔒　再ロック</button>
+    <button class="ctx-item" data-action="open-lock" hidden>鍵を開ける</button>
+    <button class="ctx-item" data-action="toggle-lock">鍵をかける</button>
+    <button class="ctx-item" data-action="relock-note" hidden>再ロック</button>
     <div class="ctx-sep"></div>
-    <button class="ctx-item ctx-danger" data-action="delete">🗑　削除</button>
+    <button class="ctx-item ctx-danger" data-action="delete">削除</button>
   </div>
 
   <!-- メモ・マップ共通のアプリ設定画面 -->
@@ -1486,7 +1489,7 @@
           <span id="appCollabPassphraseLabel">合言葉</span>
           <div class="app-collab-passphrase-row">
             <input id="appCollabPassphrase" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" minlength="4" maxlength="4" placeholder="4桁の数字">
-            <button id="appCollabRegenerateBtn" type="button" class="app-collab-regenerate-btn" title="別の番号を作り直す" aria-label="別の番号を作り直す" hidden>🔄</button>
+            <button id="appCollabRegenerateBtn" type="button" class="app-collab-regenerate-btn" title="別の番号を作り直す" aria-label="別の番号を作り直す" hidden></button>
           </div>
         </label>
         <label class="auth-remember app-collab-show">
@@ -1604,15 +1607,19 @@
       </div>
     </div>
     <div class="ctx-sep"></div>
-    <button class="ctx-item" id="editDisplayNameBtn">✏️　表示名を変更</button>
-    <button class="ctx-item" id="resendVerificationBtn">📧　確認メールを再送する</button>
-    <button class="ctx-item" id="refreshStatusBtn">🔄　認証状況を更新</button>
+    <button class="ctx-item" id="editDisplayNameBtn">表示名を変更</button>
+    <button class="ctx-item" id="resendVerificationBtn">確認メールを再送する</button>
+    <button class="ctx-item" id="refreshStatusBtn">認証状況を更新</button>
     <div class="ctx-sep"></div>
-    <button class="ctx-item" id="logoutBtn">🚪　ログアウト</button>
+    <button class="ctx-item" id="logoutBtn">ログアウト</button>
     <div class="ctx-sep"></div>
-    <button class="ctx-item ctx-danger" id="deleteAccountBtn">🗑　アカウントを削除</button>
+    <button class="ctx-item ctx-danger" id="deleteAccountBtn">アカウントを削除</button>
   </div>
 
+  {% if design_preview %}
+  <script src="{{ url_for('static', filename='js/preview-firebase.js', v=static_version('js/preview-firebase.js')) }}"></script>
+  <script>window.FIREBASE_READY = true;</script>
+  {% else %}
   <script src="{{ url_for('static', filename='js/firebase-config.js', v=static_version('js/firebase-config.js')) }}"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -1622,6 +1629,7 @@
     window.FIREBASE_READY = !!(window.firebaseConfig && window.firebaseConfig.apiKey);
     if (window.FIREBASE_READY) firebase.initializeApp(window.firebaseConfig);
   </script>
+  {% endif %}
   <script src="{{ url_for('static', filename='js/note-mindmap-sync.js', v=static_version('js/note-mindmap-sync.js')) }}"></script>
   <script src="{{ url_for('static', filename='js/script.js', v=static_version('js/script.js')) }}"></script>
 </body>

@@ -1395,9 +1395,18 @@ def set_claude_include_locked_notes(uid: str, include_locked: bool) -> None:
     )
 
 
+def _design_preview_enabled() -> bool:
+    """デザイン確認用のプレビュー。手元で DESIGN_PREVIEW=1 にして起動し、localhost から開いたときだけ有効。
+    本物のFirebaseの代わりに偽のログインとブラウザ内のデータを使う（static/js/preview-firebase.js）。"""
+    if os.getenv("DESIGN_PREVIEW", "").strip() != "1":
+        return False
+    host = (request.host or "").split(":")[0]
+    return host in {"localhost", "127.0.0.1"}
+
+
 @app.get("/app")
 def index():
-    response = make_response(render_template("index.html"))
+    response = make_response(render_template("index.html", design_preview=_design_preview_enabled()))
     response.headers["Cache-Control"] = "no-store, max-age=0"
     return response
 

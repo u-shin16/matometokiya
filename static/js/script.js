@@ -2290,7 +2290,7 @@ function renderCollabStatusPanel() {
       makeHostBtn.className = "collab-status-member-action-btn";
       makeHostBtn.title = "ホストにする";
       makeHostBtn.setAttribute("aria-label", `${presenceDisplayName(member)}をホストにする`);
-      makeHostBtn.textContent = "👑";
+      makeHostBtn.textContent = "ホスト";
       makeHostBtn.addEventListener("click", () => requestTransferHostTo(member));
       actions.appendChild(makeHostBtn);
 
@@ -6784,7 +6784,7 @@ function renderNoteGrid() {
     if (note.pinned) {
       const pinIcon = document.createElement("span");
       pinIcon.className = "tree-pin";
-      pinIcon.textContent = "📌";
+      pinIcon.textContent = "ピン";
       pinIcon.title = "ピン留め中";
       titleRow.appendChild(pinIcon);
     }
@@ -6792,14 +6792,14 @@ function renderNoteGrid() {
       const lockedClosed = !state.unlockedNoteIds.has(note.id);
       const lockIcon = document.createElement("span");
       lockIcon.className = "tree-lock";
-      lockIcon.textContent = lockedClosed ? "🔒" : "🔓";
+      lockIcon.textContent = lockedClosed ? "鍵" : "開";
       lockIcon.title = lockedClosed ? "鍵付きメモ" : "このセッションでは開いています";
       titleRow.appendChild(lockIcon);
     }
     if (note.checked) {
       const checkIcon = document.createElement("span");
       checkIcon.className = "tree-check";
-      checkIcon.textContent = "✅";
+      checkIcon.textContent = "✓";
       checkIcon.title = "チェック済み";
       titleRow.appendChild(checkIcon);
     }
@@ -6848,7 +6848,7 @@ function renderNoteGrid() {
     deleteBtn.dataset.action = "delete";
     deleteBtn.title = "削除";
     deleteBtn.setAttribute("aria-label", `「${note.title || "無題"}」を削除`);
-    deleteBtn.textContent = "🗑";
+    deleteBtn.textContent = "削除";
     deleteBtn.hidden = isCollabActive();
     actions.appendChild(deleteBtn);
 
@@ -7002,7 +7002,7 @@ function renderQuickMemoList() {
     deleteBtn.dataset.action = "delete";
     deleteBtn.title = "削除";
     deleteBtn.setAttribute("aria-label", "クイックメモを削除");
-    deleteBtn.textContent = "🗑";
+    deleteBtn.textContent = "削除";
     actions.appendChild(deleteBtn);
     card.appendChild(actions);
 
@@ -7488,7 +7488,7 @@ function buildTrashCard({ kind, id, restoreLabel, purgeLabel, treeLabel, body, e
   restoreBtn.dataset.action = "restore";
   restoreBtn.title = "復元";
   restoreBtn.setAttribute("aria-label", restoreLabel);
-  restoreBtn.textContent = "↩";
+  restoreBtn.textContent = "戻す";
   actions.appendChild(restoreBtn);
 
   const purgeBtn = document.createElement("button");
@@ -7497,7 +7497,7 @@ function buildTrashCard({ kind, id, restoreLabel, purgeLabel, treeLabel, body, e
   purgeBtn.dataset.action = "purge";
   purgeBtn.title = "完全に削除";
   purgeBtn.setAttribute("aria-label", purgeLabel);
-  purgeBtn.textContent = "🗑";
+  purgeBtn.textContent = "完全に削除";
   actions.appendChild(purgeBtn);
 
   card.appendChild(actions);
@@ -8152,7 +8152,7 @@ function renderTodoList() {
     deleteBtn.dataset.action = "delete";
     deleteBtn.title = "TODOから削除";
     deleteBtn.setAttribute("aria-label", `「${label}」をTODOから削除`);
-    deleteBtn.textContent = "🗑";
+    deleteBtn.textContent = "削除";
     actions.appendChild(deleteBtn);
 
     item.appendChild(actions);
@@ -8295,7 +8295,7 @@ function renderNode(note, treeCtx) {
   if (note.pinned && note.parent_id === null) {
     const pinIcon = document.createElement("span");
     pinIcon.className = "tree-pin";
-    pinIcon.textContent = "📌";
+    pinIcon.textContent = "ピン";
     pinIcon.title = "ピン留め中";
     titleWrap.appendChild(pinIcon);
   }
@@ -8303,7 +8303,7 @@ function renderNode(note, treeCtx) {
   if (note.locked) {
     const lockIcon = document.createElement("span");
     lockIcon.className = "tree-lock";
-    lockIcon.textContent = lockedClosed ? "🔒" : "🔓";
+    lockIcon.textContent = lockedClosed ? "鍵" : "開";
     lockIcon.title = lockedClosed ? "鍵付きメモ" : "このセッションでは開いています";
     titleWrap.appendChild(lockIcon);
   }
@@ -8311,7 +8311,7 @@ function renderNode(note, treeCtx) {
   if (note.checked) {
     const checkIcon = document.createElement("span");
     checkIcon.className = "tree-check";
-    checkIcon.textContent = "✅";
+    checkIcon.textContent = "✓";
     checkIcon.title = "チェック済み";
     titleWrap.appendChild(checkIcon);
   }
@@ -8461,7 +8461,7 @@ function renderEditor() {
     els.checkBtn.disabled = true;
     els.checkBtn.classList.remove("active");
     els.checkBtn.title = "チェックを付ける";
-    setButtonContent(els.checkBtn, "✓");
+    setButtonContent(els.checkBtn, "✓", "チェック");
     els.largeEditorBtn.disabled = true;
     els.mediaBtn.disabled = true;
     els.deleteBtn.disabled = true;
@@ -8485,7 +8485,7 @@ function renderEditor() {
     : readOnly ? "ホストが閲覧専用に設定しています" : "選択中のメモを削除";
   els.checkBtn.classList.toggle("active", Boolean(note.checked));
   els.checkBtn.title = note.checked ? "チェックを外す" : "チェックを付ける";
-  setButtonContent(els.checkBtn, "✓");
+  setButtonContent(els.checkBtn, "✓", "チェック");
   if (els.noteToMindMapBtn) {
     const syncBlockedForGuest = isCollabActive() && state.collabRoomRole !== "host";
     els.noteToMindMapBtn.disabled = readOnly || syncBlockedForGuest;
@@ -9241,7 +9241,7 @@ function setAgentFiles(files) {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "agent-file";
-    chip.textContent = `📎 ${file.name} ×`;
+    chip.textContent = `${file.name} ×`;
     chip.setAttribute("aria-label", `${file.name}を外す`);
     chip.addEventListener("click", () => setAgentFiles(agentState.files.filter((_, i) => i !== index)));
     return chip;
@@ -12693,7 +12693,7 @@ function renderMindMapList() {
     deleteBtn.dataset.action = "delete";
     deleteBtn.title = isCollabActive() ? "共同作業中はマインドマップを削除できません" : "削除";
     deleteBtn.setAttribute("aria-label", "削除");
-    deleteBtn.textContent = "🗑";
+    deleteBtn.textContent = "削除";
     deleteBtn.disabled = state.mindMapList.length <= 1 || isCollabActive();
     actions.appendChild(deleteBtn);
 
@@ -15593,22 +15593,22 @@ function showCtxMenu(x, y, noteId) {
   if (pinBtn) {
     const canPin = note?.parent_id === null && !isCollabActive();
     pinBtn.hidden = !canPin;
-    pinBtn.textContent = note?.pinned ? "📌　ピン留めを解除" : "📌　ピン留め";
+    pinBtn.textContent = note?.pinned ? "ピン留めを解除" : "ピン留め";
   }
   const checkItem = els.contextMenu.querySelector('[data-action="toggle-check"]');
   if (checkItem) {
-    checkItem.textContent = note?.checked ? "✓　チェックを外す" : "✓　チェックする";
+    checkItem.textContent = note?.checked ? "チェックを外す" : "チェックする";
   }
   const todoBtn = els.contextMenu.querySelector('[data-action="add-todo"]');
   if (todoBtn) {
     const added = Boolean(note && getTodoForNote(note.id));
     todoBtn.classList.toggle("ctx-item-added", added);
     if (added) {
-      todoBtn.textContent = "✓　TODO追加済み";
+      todoBtn.textContent = "TODO追加済み";
       todoBtn.disabled = true;
       todoBtn.title = "このメモはTODOに追加済みです";
     } else {
-      todoBtn.textContent = "📋　TODOに追加";
+      todoBtn.textContent = "TODOに追加";
       todoBtn.disabled = accessLocked || readOnly;
       todoBtn.title = readOnly ? "ホストが閲覧専用に設定しています" : "";
     }
@@ -15628,11 +15628,11 @@ function showCtxMenu(x, y, noteId) {
     const blockedByGuestOnly = isCollabActive() && state.collabRoomRole !== "host";
     if (isSynced) {
       const mapTitle = state.mindMapList?.find(m => m.id === note.linked_mindmap_id)?.title;
-      syncBtn.textContent = `✓　同期済み${mapTitle ? `「${mapTitle}」` : ""}`;
+      syncBtn.textContent = `同期済み${mapTitle ? `「${mapTitle}」` : ""}`;
       syncBtn.disabled = true;
       syncBtn.classList.add("ctx-item-synced");
     } else {
-      syncBtn.textContent = "⇄　マインドマップと同期";
+      syncBtn.textContent = "マインドマップと同期";
       syncBtn.disabled = accessLocked || blockedByCollab || blockedByGuestOnly || readOnly;
       syncBtn.title = blockedByCollab
         ? "共同作業中は、共有中の親メモ以外はマインドマップと同期できません"
@@ -15654,7 +15654,7 @@ function showCtxMenu(x, y, noteId) {
     const wouldCreateLock = !note?.locked;
     lockBtn.hidden = !canManageLock || (isCollabActive() && wouldCreateLock);
     lockBtn.disabled = !canManageLock || readOnly;
-    lockBtn.textContent = note?.locked ? "🔓　鍵を外す" : "🔒　鍵をかける";
+    lockBtn.textContent = note?.locked ? "鍵を外す" : "鍵をかける";
   }
   const relockBtn = els.contextMenu.querySelector('[data-action="relock-note"]');
   if (relockBtn) {
@@ -16707,7 +16707,7 @@ function updateAccountUI(user) {
   const needsVerification = !user.emailVerified;
   els.accountMenuName.textContent   = user.displayName || "（表示名未設定）";
   els.accountMenuEmail.textContent  = user.email || "";
-  els.accountMenuStatus.textContent = needsVerification ? "⚠️ メール未確認" : "✅ メール確認済み";
+  els.accountMenuStatus.textContent = needsVerification ? "メール未確認" : "メール確認済み";
   els.resendVerificationBtn.hidden  = !needsVerification;
   els.refreshStatusBtn.hidden       = !needsVerification;
   if (els.appAccountName) els.appAccountName.textContent = user.displayName || "（表示名未設定）";
