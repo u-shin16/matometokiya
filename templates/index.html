@@ -283,7 +283,10 @@
     <main class="editor" id="editorArea">
       <section class="editor-top">
         <p id="breadcrumb" class="breadcrumb">メモを選択するか作成してください</p>
-        <input id="titleInput" class="title-input" placeholder="メモを選択するか作成してください">
+        <div class="title-field">
+          <label for="titleInput" class="title-field-label">題名</label>
+          <input id="titleInput" class="title-input" placeholder="メモを選択するか作成してください">
+        </div>
       </section>
 
       <div id="agentPanel" class="note-ai-panel" role="dialog" aria-label="Claude" hidden>

@@ -1839,27 +1839,51 @@ input[type="range"] {
   margin: 0 0 14px !important;
 }
 
-.editor .title-input {
+/* 上の欄＝題名。左に「題名」の札を付け、右に入力欄 */
+.title-field {
   order: 5;
-  margin: 0 !important;
-  padding: 14px 22px 10px !important;
-  font-size: 28px;
-  border: 1.6px solid var(--pencil) !important;
-  border-bottom: 1.5px dashed #c9bca4 !important;
-  border-radius: 14px 225px 0 0 / 225px 12px 0 0 !important;
-  box-shadow: none !important;
-  background: var(--sheet) !important;
-  /* 見出し欄の左に蛍光ペンの印 */
-  background-image: linear-gradient(90deg, var(--marker) 0 6px, transparent 6px) !important;
-  background-repeat: no-repeat !important;
-  background-size: 6px 60% !important;
-  background-position: 0 50% !important;
+  display: flex;
+  align-items: stretch;
+  background: var(--sheet);
+  border: 1.6px solid var(--pencil);
+  border-bottom: 1.5px dashed #c9bca4;
+  border-radius: 14px 225px 0 0 / 225px 12px 0 0;
 }
 
-.editor .title-input:focus {
-  border-bottom-color: var(--pen-red) !important;
+.title-field:focus-within {
+  border-bottom-color: var(--pen-red);
+  background: #fffef0;
+}
+
+.title-field-label {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 14px 0 18px;
+  margin: 10px 0;
+  border-right: 1.5px solid var(--paper-line);
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink-faint);
+  letter-spacing: 0.1em;
+  cursor: text;
+  user-select: none;
+}
+
+.title-field .title-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
   box-shadow: none !important;
-  background-color: #fffef0 !important;
+  padding: 12px 18px 10px !important;
+}
+
+.title-field .title-input:focus {
+  border: 0 !important;
+  background: transparent !important;
 }
 
 .editor .content-input {
