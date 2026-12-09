@@ -1923,3 +1923,95 @@ input[type="range"] {
   border-top: 1.6px solid var(--pencil) !important;
   border-radius: var(--sketch-r) !important;
 }
+
+/* =========================================================================
+   メニューに指を乗せたとき：蛍光ペンを左からサッと引く（2026-12-09）
+   - 手描きの丸囲みをやめ、文字の下半分に黄色の線が伸びる
+   - 押しているボタン（開いている画面）は線を引き切った状態のまま
+   ========================================================================= */
+.note-head .mindmap-tool-btn,
+.mindmap-head .mindmap-tool-btn,
+.mindmap-head .mindmap-switch-btn,
+.brand-actions .icon-btn:not(#newRootBtn) {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(var(--marker), var(--marker)) !important;
+  background-repeat: no-repeat !important;
+  background-position: 10px 78% !important;
+  background-size: 0 42% !important;
+  transition: background-size 0.22s ease-out, color 0.15s ease, transform 0.15s ease;
+}
+
+.brand-actions .icon-btn:not(#newRootBtn) {
+  background-position: 0 85% !important;
+  border-bottom: 1.5px solid var(--ink) !important;
+}
+
+.note-head .mindmap-tool-btn:hover:not(:disabled),
+.mindmap-head .mindmap-tool-btn:hover:not(:disabled),
+.mindmap-head .mindmap-switch-btn:hover:not(:disabled),
+.note-head .mindmap-tool-btn:focus-visible,
+.mindmap-head .mindmap-tool-btn:focus-visible {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(var(--marker), var(--marker)) !important;
+  background-repeat: no-repeat !important;
+  background-position: 10px 78% !important;
+  background-size: calc(100% - 20px) 42% !important;
+  color: var(--ink) !important;
+  transform: translateY(-1px);
+}
+
+.brand-actions .icon-btn:not(#newRootBtn):hover {
+  background-size: 100% 42% !important;
+  color: var(--ink) !important;
+  border-bottom-color: var(--ink) !important;
+}
+
+.note-head .mindmap-tool-btn[aria-pressed="true"],
+.note-head .mindmap-tool-btn[aria-expanded="true"],
+.mindmap-head .mindmap-tool-btn[aria-pressed="true"],
+.mindmap-head .mindmap-tool-btn[aria-expanded="true"] {
+  background-image: linear-gradient(var(--marker), var(--marker)) !important;
+  background-repeat: no-repeat !important;
+  background-position: 10px 78% !important;
+  background-color: transparent !important;
+  background-size: calc(100% - 20px) 42% !important;
+  border-color: transparent !important;
+  font-weight: 700;
+}
+
+/* 左のもくじ：指を乗せた行にも薄く蛍光ペン */
+.tree-row:not(.active):not(.is-active):not([aria-current="true"]) {
+  background-image: linear-gradient(rgba(247, 221, 122, 0.45), rgba(247, 221, 122, 0.45)) !important;
+  background-repeat: no-repeat !important;
+  background-position: 0 88% !important;
+  background-size: 0 22% !important;
+  background-color: transparent !important;
+  transition: background-size 0.2s ease-out;
+}
+
+.tree-row:not(.active):not(.is-active):not([aria-current="true"]):hover {
+  background-size: 100% 22% !important;
+}
+
+/* マインドマップの札：指を乗せると少し持ち上がる */
+.note-head .mindmap-switch-btn {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.note-head .mindmap-switch-btn:hover {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: 3px 5px 0 rgba(58, 52, 45, 0.22) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-head .mindmap-tool-btn,
+  .mindmap-head .mindmap-tool-btn,
+  .mindmap-head .mindmap-switch-btn,
+  .brand-actions .icon-btn,
+  .tree-row,
+  .note-head .mindmap-switch-btn {
+    transition: none !important;
+  }
+}
