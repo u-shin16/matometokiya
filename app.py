@@ -3943,8 +3943,8 @@ def api_billing_checkout():
         "line_items": [{"price": os.getenv("STRIPE_PRICE_ID", "").strip(), "quantity": 1}],
         "client_reference_id": uid,
         "subscription_data": {"metadata": {"uid": uid}},
-        "success_url": f"{SITE_URL}/?billing=success",
-        "cancel_url": f"{SITE_URL}/?billing=cancel",
+        "success_url": f"{SITE_URL}/app?billing=success",
+        "cancel_url": f"{SITE_URL}/app?billing=cancel",
         "locale": "ja",
     }
     if subscription.get("stripe_customer_id"):
@@ -3970,7 +3970,7 @@ def api_billing_portal():
     if not customer:
         return jsonify(error="契約が見つかりません。"), 404, {"Cache-Control": "no-store"}
     try:
-        session = _stripe().billing_portal.Session.create(customer=customer, return_url=SITE_URL)
+        session = _stripe().billing_portal.Session.create(customer=customer, return_url=f"{SITE_URL}/app")
     except Exception:
         app.logger.exception("Stripeの管理画面の作成に失敗しました。")
         return jsonify(error="管理画面を開けませんでした。時間をおいて試してください。"), 502, {"Cache-Control": "no-store"}
