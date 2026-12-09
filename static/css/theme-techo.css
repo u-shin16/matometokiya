@@ -1605,3 +1605,219 @@ input[type="range"] {
   flex: none !important;
   min-width: max-content !important;
 }
+
+/* =========================================================================
+   メモ・スケッチ風の配置（2026-12-09 追加）
+   - 見開きの1冊をやめ、机の上に「リング綴じのメモ帳（目次）」と「テープで留めた紙（本文）」を並べる
+   - 枠は手描き風のゆがんだ線。文字の入る部品は傾けない（文字がにじむため）
+   - ボタンの位置・機能は変えない
+   ========================================================================= */
+:root {
+  --sketch-r: 255px 12px 225px 10px / 10px 225px 12px 255px;
+  --sketch-r2: 12px 225px 10px 255px / 255px 10px 225px 12px;
+  --pencil: #3a342d;
+  --tape: rgba(170, 205, 225, 0.72);
+}
+
+/* 机の上に紙を並べる：間をあけて別々の紙に見せる */
+.app-shell {
+  gap: 26px !important;
+  padding: 10px 30px 28px !important;
+}
+
+/* 左：リング綴じのメモ帳 */
+@media (min-width: 861px) {
+  .sidebar {
+    position: relative;
+  }
+}
+
+.sidebar {
+  border: 2px solid var(--pencil) !important;
+  border-radius: var(--sketch-r) !important;
+  box-shadow: 5px 6px 0 rgba(58, 52, 45, 0.16) !important;
+  padding-top: 46px !important;
+  background-color: var(--paper) !important;
+}
+
+.sidebar::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 22px;
+  right: 22px;
+  height: 26px;
+  /* リングの穴と金具 */
+  background:
+    radial-gradient(circle at 50% 70%, var(--desk) 0 5px, transparent 5.5px) 0 0 / 28px 26px repeat-x,
+    linear-gradient(90deg, transparent 0 11px, #8d8577 11px 14px, transparent 14px) 0 0 / 28px 16px repeat-x;
+  pointer-events: none;
+}
+
+/* 右：テープで机に留めた1枚の紙 */
+.editor {
+  position: relative;
+  border: 2px solid var(--pencil) !important;
+  border-radius: var(--sketch-r2) !important;
+  box-shadow: 5px 6px 0 rgba(58, 52, 45, 0.16) !important;
+}
+
+.editor::before,
+.editor::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  width: 92px;
+  height: 24px;
+  background: var(--tape);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.editor::before {
+  left: 36px;
+  transform: rotate(-5deg);
+}
+
+.editor::after {
+  right: 36px;
+  transform: rotate(4deg);
+}
+
+/* 書く場所：手描きの線で囲んだ白い紙 */
+.title-input {
+  border: 1.6px solid var(--pencil) !important;
+  border-radius: var(--sketch-r2) !important;
+  box-shadow: 3px 3px 0 var(--marker) !important;
+}
+
+.title-input:focus {
+  box-shadow: 3px 3px 0 var(--marker), 0 0 0 3px rgba(247, 221, 122, 0.45) !important;
+}
+
+.content-input {
+  border: 1.6px solid var(--pencil) !important;
+  border-radius: var(--sketch-r) !important;
+  box-shadow: 3px 4px 0 rgba(58, 52, 45, 0.12) !important;
+}
+
+.content-input:hover {
+  border-color: var(--pencil) !important;
+}
+
+.content-input:focus {
+  border-color: var(--pencil) !important;
+  box-shadow: 3px 4px 0 var(--marker) !important;
+}
+
+/* 上の帯：鉛筆で書いた見出し。押せるところは手描きの丸で囲む */
+.note-head .mindmap-tool-btn,
+.mindmap-head .mindmap-tool-btn,
+.mindmap-head .mindmap-switch-btn {
+  border-radius: var(--sketch-r) !important;
+}
+
+.note-head .mindmap-tool-btn:hover,
+.mindmap-head .mindmap-tool-btn:hover,
+.mindmap-head .mindmap-switch-btn:hover {
+  background: transparent !important;
+  border-color: var(--pencil) !important;
+}
+
+.note-head .mindmap-tool-btn[aria-pressed="true"],
+.note-head .mindmap-tool-btn[aria-expanded="true"],
+.mindmap-head .mindmap-tool-btn[aria-pressed="true"],
+.mindmap-head .mindmap-tool-btn[aria-expanded="true"] {
+  background: var(--marker) !important;
+  border-color: var(--pencil) !important;
+}
+
+/* マインドマップへ切り替える札：少し傾けた付箋 */
+.note-head .mindmap-switch-btn {
+  background: var(--marker) !important;
+  color: var(--ink) !important;
+  border: 1.6px solid var(--pencil) !important;
+  border-radius: 2px !important;
+  transform: rotate(-2deg);
+  box-shadow: 2px 3px 0 rgba(58, 52, 45, 0.18) !important;
+}
+
+.note-head .mindmap-switch-btn:hover {
+  background: #f3cf55 !important;
+  color: var(--ink) !important;
+  transform: rotate(0deg);
+}
+
+/* 新規メモ：手描きの枠のボタン */
+#newRootBtn {
+  background: var(--sheet) !important;
+  color: var(--ink) !important;
+  border: 1.6px solid var(--pencil) !important;
+  border-radius: var(--sketch-r) !important;
+  box-shadow: 2px 3px 0 var(--marker) !important;
+}
+
+#newRootBtn:hover {
+  background: var(--marker) !important;
+  color: var(--ink) !important;
+}
+
+/* 検索欄：鉛筆の下線 */
+.search-box input {
+  border: 0 !important;
+  border-bottom: 1.6px solid var(--pencil) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+/* 開いているメモ：蛍光ペンで塗る */
+.tree-row.active,
+.tree-row.is-active,
+.tree-row[aria-current="true"],
+.tree-node.active > .tree-row,
+.tree-node.is-active > .tree-row {
+  background: linear-gradient(transparent 18%, rgba(247, 221, 122, 0.6) 18% 82%, transparent 82%) !important;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+}
+
+.tree-row.active .tree-title,
+.tree-row.is-active .tree-title,
+.tree-row[aria-current="true"] .tree-title,
+.tree-node.active > .tree-row .tree-title,
+.tree-node.is-active > .tree-row .tree-title {
+  color: var(--ink) !important;
+  font-weight: 700;
+}
+
+/* 保存済みのはんこ */
+#saveStatus {
+  border-radius: var(--sketch-r) !important;
+}
+
+/* スマホ：紙を1枚にし、テープとリングは控えめに */
+@media (max-width: 860px) {
+  .app-shell {
+    gap: 0 !important;
+    padding: 0 !important;
+  }
+
+  .sidebar,
+  .editor {
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .editor::before,
+  .editor::after,
+  .sidebar::before {
+    display: none;
+  }
+
+  .sidebar {
+    padding-top: 24px !important;
+  }
+}
