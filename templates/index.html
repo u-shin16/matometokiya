@@ -549,15 +549,19 @@
   <!-- アカウント認証 -->
   <div id="authOverlay" class="auth-overlay" hidden>
     <div id="authDialog" class="auth-dialog" role="dialog" aria-modal="true">
-      <p class="auth-eyebrow">まとめときや</p>
-      <h2 id="authTitle">ログイン</h2>
+      <div class="auth-side">
+        <p class="auth-eyebrow">まとめときや</p>
+        <p class="auth-side-sub">階層でまとめるメモ帳</p>
+      </div>
 
       <div id="authNotConfigured" class="auth-not-configured" hidden>
-        <p>⚠️ Firebaseが設定されていないため、ログイン機能を利用できません。</p>
+        <p>Firebaseが設定されていないため、ログイン機能を利用できません。</p>
         <p>管理者は <code>.env</code> にFirebaseの設定値を追加してください。</p>
       </div>
 
       <div id="authFormWrap">
+        <div class="auth-quick">
+        <p class="auth-quick-label">Googleアカウントで</p>
         <button id="authGoogleBtn" type="button" class="auth-google-btn">
           <svg class="auth-google-icon" viewBox="0 0 18 18" aria-hidden="true">
             <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/>
@@ -567,7 +571,10 @@
           </svg>
           <span>Googleで続ける</span>
         </button>
+        </div>
         <div class="auth-divider"><span>または</span></div>
+        <div class="auth-sheet">
+        <h2 id="authTitle">ログイン</h2>
         <div class="auth-tabs">
           <button type="button" class="auth-tab active" data-auth-tab="login">ログイン</button>
           <button type="button" class="auth-tab" data-auth-tab="register">新規登録</button>
@@ -600,15 +607,16 @@
 
         <button id="authForgotLink" type="button" class="auth-link">パスワードを忘れた方はこちら</button>
         <button id="authBackToLoginLink" type="button" class="auth-link" hidden>← ログインに戻る</button>
+        </div>
       </div>
 
       <div id="authVerifyPanel" class="auth-verify" hidden>
-        <div class="auth-verify-avatar" aria-hidden="true">👤</div>
+        <div class="auth-verify-avatar" aria-hidden="true">確認</div>
         <p class="auth-verify-name">メール認証待ち</p>
         <p id="authVerifyEmail" class="auth-verify-email"></p>
 
         <div class="auth-verify-alert">
-          <p>⚠️ メールアドレスの確認が必要です。送信したメール内のリンクを開いて認証を完了してください。</p>
+          <p>メールアドレスの確認が必要です。送信したメール内のリンクを開いて認証を完了してください。</p>
           <p>メールが届かない場合は迷惑メールフォルダを確認してください。</p>
           <button id="authVerifyResendBtn" type="button" class="auth-verify-resend">確認メールを再送する</button>
         </div>

@@ -1453,109 +1453,217 @@ input[type="range"] {
   color: var(--pen-red) !important;
 }
 
-/* ---------- ログイン：机に置いたリング綴じのメモ帳（スケッチ風・2026-12-10） ----------
-   アプリの中と同じ部品でそろえる：手描きの線、テープ、蛍光ペン、白い紙の入力欄 */
+/* ---------- ログイン：机に貼った付箋と紙（2026-12-10） ----------
+   左に「まとめときや」の黄色い付箋、その下に「Googleで続ける」のピンクの付箋（画びょう留め）、
+   右にテープで留めた罫線の紙（メールでログイン）。少しずつ傾けて、貼ってある感じを出す */
 .auth-overlay {
-  background: var(--desk) !important;
+  background-color: var(--desk) !important;
+  background-image: radial-gradient(rgba(120, 100, 70, 0.10) 1px, transparent 1.3px) !important;
+  background-size: 18px 18px !important;
 }
 
 .auth-dialog {
-  position: relative;
+  width: min(760px, calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - 24px);
   overflow: visible !important;
-  padding: 54px 38px 30px !important;
-  background: var(--paper) !important;
-  border: 2px solid var(--pencil, #3a342d) !important;
-  border-radius: 255px 12px 225px 10px / 10px 225px 12px 255px !important;
-  box-shadow: 6px 7px 0 rgba(58, 52, 45, 0.16) !important;
-  color: var(--ink) !important;
+  padding: 24px 10px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-areas:
+    "brand sheet"
+    "google sheet"
+    ". sheet";
+  grid-template-rows: auto auto 1fr;
+  column-gap: 40px;
+  row-gap: 26px;
+  align-items: start;
 }
 
-/* 上：リングの穴 */
-.auth-dialog::before {
+.auth-dialog #authFormWrap {
+  display: contents;
+}
+
+.auth-dialog #authFormWrap[hidden] {
+  display: none;
+}
+
+.auth-dialog #authFormWrap[hidden] ~ * {
+  grid-column: 1 / -1;
+}
+
+/* 付箋の共通：持ち上がった影と、右下が少し濃い紙 */
+.auth-side,
+.auth-quick {
+  position: relative;
+  padding: 26px 22px 22px;
+  border-radius: 2px;
+  box-shadow: 1px 2px 2px rgba(58, 45, 20, 0.12), 4px 14px 16px -8px rgba(58, 45, 20, 0.35);
+}
+
+/* 黄色い付箋：アプリ名。上にテープ */
+.auth-side {
+  grid-area: brand;
+  min-height: 190px;
+  background: linear-gradient(165deg, #fae58c 0%, #f7dd7a 70%, #ecd062 100%);
+  transform: rotate(-4deg);
+}
+
+.auth-side::before {
   content: "";
   position: absolute;
-  top: -11px;
-  left: 26px;
-  right: 26px;
+  top: -12px;
+  left: 50%;
+  width: 96px;
   height: 26px;
-  background:
-    radial-gradient(circle at 50% 70%, var(--desk) 0 5px, transparent 5.5px) 0 0 / 28px 26px repeat-x,
-    linear-gradient(90deg, transparent 0 11px, #8d8577 11px 14px, transparent 14px) 0 0 / 28px 16px repeat-x;
-  pointer-events: none;
+  margin-left: -48px;
+  background: rgba(170, 205, 225, 0.75);
+  transform: rotate(3deg);
 }
 
-/* 右上：テープ */
-.auth-dialog::after {
-  content: "";
-  position: absolute;
-  top: 26px;
-  right: -22px;
-  width: 92px;
-  height: 24px;
-  background: rgba(170, 205, 225, 0.72);
-  transform: rotate(32deg);
-  pointer-events: none;
-}
-
-/* アプリ名：黄色の付箋 */
 .auth-dialog .auth-eyebrow {
-  display: inline-block;
-  background: var(--marker) !important;
-  color: var(--ink) !important;
+  margin: 18px 0 10px !important;
+  padding: 0 !important;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
   font-family: var(--hand);
   font-weight: 600;
-  font-size: 20px !important;
-  letter-spacing: 0.06em;
-  padding: 8px 20px;
-  border: 1.6px solid var(--pencil, #3a342d);
+  font-size: 30px !important;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  color: var(--ink) !important;
+}
+
+.auth-side-sub {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 14px;
+  color: #6b5b2e;
+}
+
+/* ピンクの付箋：Googleで続ける。上に画びょう */
+.auth-quick {
+  grid-area: google;
+  margin-left: 18px;
+  background: linear-gradient(165deg, #fbd3dc 0%, #f8c3cf 70%, #eeb1bf 100%);
+  transform: rotate(3deg);
+}
+
+.auth-quick::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f07a6a 0 30%, var(--pen-red) 60%, #8e2a1f 100%);
+  box-shadow: 1px 3px 3px rgba(0, 0, 0, 0.3);
+}
+
+.auth-quick-label {
+  margin: 4px 0 10px;
+  font-family: var(--hand);
+  font-weight: 600;
+  font-size: 15px;
+  color: #6a3340;
+}
+
+.auth-google-btn {
+  width: 100%;
+  background: #fff !important;
+  border: 1.6px solid var(--pencil, #3a342d) !important;
+  border-radius: 255px 12px 225px 10px / 10px 225px 12px 255px !important;
+  box-shadow: 2px 2px 0 rgba(58, 52, 45, 0.18) !important;
+  color: var(--ink) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-google-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 3px 4px 0 rgba(58, 52, 45, 0.22) !important;
+}
+
+/* 横並びのときは「または」を出さない（付箋が2つあるので分かる） */
+.auth-dialog .auth-divider {
+  display: none !important;
+}
+
+/* 罫線の紙：メールでログイン。左右の角をテープで留める */
+.auth-sheet,
+.auth-dialog .auth-verify {
+  grid-area: sheet;
+  position: relative;
+  padding: 30px 30px 24px 46px;
+  background-color: #fffdf8;
+  background-image:
+    linear-gradient(90deg, transparent 30px, rgba(192, 57, 43, 0.35) 30px 31.5px, transparent 31.5px),
+    repeating-linear-gradient(transparent 0 27px, #ece3d2 27px 28px);
   border-radius: 2px;
-  box-shadow: 2px 3px 0 rgba(58, 52, 45, 0.18);
-  transform: rotate(-2deg);
-  margin-bottom: 14px !important;
+  box-shadow: 1px 2px 2px rgba(58, 45, 20, 0.10), 6px 16px 20px -10px rgba(58, 45, 20, 0.35);
+  transform: rotate(-1deg);
+}
+
+.auth-sheet::before,
+.auth-sheet::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  width: 84px;
+  height: 24px;
+  background: rgba(170, 205, 225, 0.75);
+}
+
+.auth-sheet::before {
+  left: -18px;
+  transform: rotate(-38deg);
+}
+
+.auth-sheet::after {
+  right: -18px;
+  transform: rotate(38deg);
 }
 
 .auth-dialog h2,
-.auth-dialog .auth-title,
 #authTitle {
+  margin: 0 0 12px !important;
   font-family: var(--hand) !important;
   font-weight: 600 !important;
+  font-size: 24px !important;
   color: var(--ink) !important;
-  background: linear-gradient(transparent 62%, rgba(247, 221, 122, 0.7) 62%);
+  background: linear-gradient(transparent 62%, rgba(247, 221, 122, 0.75) 62%);
   display: table;
   padding: 0 4px;
-  margin-top: 4px !important;
 }
 
 .auth-dialog label,
 .auth-dialog .auth-note,
 .auth-dialog .auth-info,
-.auth-dialog .auth-remember span,
-.auth-dialog .auth-divider {
+.auth-dialog .auth-remember span {
   color: var(--ink-soft) !important;
 }
 
 .auth-dialog .auth-note {
   font-weight: 500 !important;
-}
-
-.auth-dialog .auth-divider::before,
-.auth-dialog .auth-divider::after {
-  background: none !important;
-  border-top: 1.5px dashed #c9bca4 !important;
-  height: 0 !important;
+  font-size: 12px !important;
 }
 
 .auth-dialog .auth-link {
   color: var(--ink) !important;
   text-decoration: none !important;
-  background: linear-gradient(transparent 60%, rgba(247, 221, 122, 0.7) 60%);
+  background: linear-gradient(transparent 60%, rgba(247, 221, 122, 0.75) 60%);
 }
 
-/* 入力欄：手描きの線で囲んだ白い紙 */
 .auth-dialog input[type="email"],
 .auth-dialog input[type="password"],
 .auth-dialog input[type="text"] {
-  background: var(--sheet, #fffdf8) !important;
+  background: #fff !important;
   border: 1.6px solid var(--pencil, #3a342d) !important;
   border-radius: 12px 225px 10px 255px / 255px 10px 225px 12px !important;
   box-shadow: none !important;
@@ -1573,22 +1681,6 @@ input[type="range"] {
   color: #b9ab92 !important;
 }
 
-/* Googleで続ける：手描きの枠 */
-.auth-google-btn {
-  background: var(--sheet, #fffdf8) !important;
-  border: 1.6px solid var(--pencil, #3a342d) !important;
-  border-radius: 255px 12px 225px 10px / 10px 225px 12px 255px !important;
-  box-shadow: 2px 3px 0 rgba(58, 52, 45, 0.16) !important;
-  color: var(--ink) !important;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.auth-google-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 3px 4px 0 var(--marker) !important;
-}
-
-/* ログイン／新規登録：選んでいる方に蛍光ペン */
 .auth-tabs {
   background: transparent !important;
   border-radius: 0 !important;
@@ -1614,7 +1706,6 @@ input[type="range"] {
   accent-color: var(--ink);
 }
 
-/* ログインする：赤ペンのはんこ風のボタン */
 #authSubmitBtn {
   background: var(--pen-red) !important;
   color: #fff !important;
@@ -1628,13 +1719,55 @@ input[type="range"] {
   transform: translateY(-1px);
 }
 
-@media (max-width: 520px) {
+.auth-verify-avatar {
+  font-family: var(--hand);
+  font-size: 14px !important;
+}
+
+/* スマホ：縦に1列。傾きは控えめにして、「または」を戻す */
+@media (max-width: 640px) {
   .auth-dialog {
-    padding: 46px 22px 24px !important;
+    grid-template-columns: 1fr;
+    grid-template-areas: "brand" "google" "or" "sheet";
+    grid-template-rows: auto;
+    row-gap: 18px;
+    padding: 18px 12px 28px !important;
+    max-height: none;
   }
 
-  .auth-dialog::after {
-    right: -8px;
+  .auth-overlay {
+    overflow-y: auto !important;
+    align-items: flex-start !important;
+  }
+
+  .auth-side {
+    min-height: 0;
+    padding: 18px 18px 14px;
+    transform: rotate(-2deg);
+    margin: 8px 24px 0 4px;
+  }
+
+  .auth-dialog .auth-eyebrow {
+    margin: 6px 0 4px !important;
+    font-size: 26px !important;
+  }
+
+  .auth-quick {
+    margin: 0 4px 0 30px;
+    padding: 18px 18px 16px;
+    transform: rotate(2deg);
+  }
+
+  .auth-dialog .auth-divider {
+    display: flex !important;
+    grid-area: or;
+    color: var(--ink-soft) !important;
+  }
+
+  .auth-sheet,
+  .auth-dialog .auth-verify {
+    transform: rotate(-0.5deg);
+    padding: 26px 18px 20px 40px;
   }
 }
 
