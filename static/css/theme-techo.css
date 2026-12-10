@@ -1750,6 +1750,8 @@ input[type="range"] {
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
+    align-self: flex-start !important;
+    flex: 0 0 auto !important;
   }
 
   .auth-side {
