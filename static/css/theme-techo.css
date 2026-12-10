@@ -2435,3 +2435,92 @@ input[type="range"] {
     mask-image: linear-gradient(90deg, #000 85%, transparent);
   }
 }
+
+/* =========================================================================
+   スマホの上の帯：今の版と同じく「アイコンだけ」で並べる（2026-12-10）
+   - 絵文字は使わず、手描き風の線のアイコンを描く。文字はパソコンだけ
+   - 名前は title / aria-label に残る（長押しや読み上げで分かる）
+   ========================================================================= */
+@media (max-width: 860px) {
+  .note-head .mindmap-tool-btn .btn-label,
+  .note-head .mindmap-switch-btn .btn-label {
+    display: none !important;
+  }
+
+  .note-head .mindmap-tool-btn,
+  .note-head .mindmap-switch-btn {
+    position: relative;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    font-size: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    background-image: none !important;
+  }
+
+  .note-head .mindmap-tool-btn::before,
+  .note-head .mindmap-switch-btn::before {
+    content: "";
+    width: 22px;
+    height: 22px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+  }
+
+  .note-head .mindmap-switch-btn {
+    background: var(--marker) !important;
+    transform: rotate(-3deg);
+  }
+
+  .note-head .mindmap-tool-btn[aria-pressed="true"],
+  .note-head .mindmap-tool-btn[aria-expanded="true"] {
+    background: rgba(247, 221, 122, 0.7) !important;
+    border-radius: 8px !important;
+  }
+
+  .note-head .mindmap-tool-btn:disabled::before {
+    opacity: 0.35;
+  }
+
+  .note-head {
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, #000 88%, transparent);
+    gap: 2px !important;
+  }
+
+  #noteTodoCount,
+  #collabStatusCount {
+    position: absolute !important;
+    top: 2px;
+    right: 1px;
+    font-size: 10px !important;
+    min-width: 16px;
+    height: 16px;
+    line-height: 16px;
+  }
+  #mobileMenuBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M4%206.5h16M4%2012h16M4%2017.5h11%27/%3E%3C/svg%3E"); }
+  #mindMapBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Ccircle%20cx=%2712%27%20cy=%2712%27%20r=%272.6%27/%3E%3Ccircle%20cx=%274.5%27%20cy=%276%27%20r=%271.8%27/%3E%3Ccircle%20cx=%2719.5%27%20cy=%276%27%20r=%271.8%27/%3E%3Ccircle%20cx=%275%27%20cy=%2718.5%27%20r=%271.8%27/%3E%3Ccircle%20cx=%2719%27%20cy=%2718.5%27%20r=%271.8%27/%3E%3Cpath%20d=%27M10%2010.4%206%207.3M14%2010.4l4-3.1M10.1%2013.8l-3.6%203.4M13.9%2013.8l3.6%203.4%27/%3E%3C/svg%3E"); }
+  #noteListBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Crect%20x=%273.5%27%20y=%274%27%20width=%277.5%27%20height=%277%27%20rx=%271%27/%3E%3Crect%20x=%2713%27%20y=%274%27%20width=%277.5%27%20height=%277%27%20rx=%271%27/%3E%3Crect%20x=%273.5%27%20y=%2713%27%20width=%277.5%27%20height=%277%27%20rx=%271%27/%3E%3Crect%20x=%2713%27%20y=%2713%27%20width=%277.5%27%20height=%277%27%20rx=%271%27/%3E%3C/svg%3E"); }
+  #noteHistoryBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M4%2012a8%208%200%201%200%202.4-5.7M4%204.5V8h3.5%27/%3E%3Cpath%20d=%27M12%207.5V12l3%202%27/%3E%3C/svg%3E"); }
+  #quickMemoBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M5%204h14v10.5L13.5%2020H5z%27/%3E%3Cpath%20d=%27M13.5%2020v-5.5H19%27/%3E%3Cpath%20d=%27M8%208.5h7M8%2011.5h4%27/%3E%3C/svg%3E"); }
+  #trashBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M4.5%206.5h15M9.5%206.5V4.5h5v2M6.5%206.5l1%2013h9l1-13%27/%3E%3Cpath%20d=%27M10.5%2010v6.5M13.5%2010v6.5%27/%3E%3C/svg%3E"); }
+  #noteAiBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M12%203.5l1.6%204.9%204.9%201.6-4.9%201.6L12%2016.5l-1.6-4.9L5.5%2010l4.9-1.6z%27/%3E%3Cpath%20d=%27M18.5%2015.5l.7%202%202%20.7-2%20.7-.7%202-.7-2-2-.7%202-.7z%27/%3E%3C/svg%3E"); }
+  #agentBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M4%205.5h16v10H10l-4.5%204v-4H4z%27/%3E%3Cpath%20d=%27M8.5%2010.5h.01M12%2010.5h.01M15.5%2010.5h.01%27%20stroke-width=%272.4%27/%3E%3C/svg%3E"); }
+  #noteTodoBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M4%206.5l1.6%201.6L8.5%205M4%2012.5l1.6%201.6%202.9-3.1M4%2018.5l1.6%201.6%202.9-3.1%27/%3E%3Cpath%20d=%27M11.5%207h8.5M11.5%2013h8.5M11.5%2019h8.5%27/%3E%3C/svg%3E"); }
+  #memoSettingsBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Ccircle%20cx=%2712%27%20cy=%2712%27%20r=%273%27/%3E%3Cpath%20d=%27M12%202.8v2.6M12%2018.6v2.6M2.8%2012h2.6M18.6%2012h2.6M5.5%205.5l1.8%201.8M16.7%2016.7l1.8%201.8M5.5%2018.5l1.8-1.8M16.7%207.3l1.8-1.8%27/%3E%3C/svg%3E"); }
+  #appManageBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Ccircle%20cx=%2712%27%20cy=%2712%27%20r=%278.5%27/%3E%3Cpath%20d=%27M12%2011v5.5%27/%3E%3Cpath%20d=%27M12%207.6h.01%27%20stroke-width=%272.6%27/%3E%3C/svg%3E"); }
+  #memoFormatToggleBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M5%2019.5%2011%204.5h2l6%2015M7.6%2013.5h8.8%27/%3E%3C/svg%3E"); }
+  #undoBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M9%208H15a5%205%200%200%201%200%2010h-4%27/%3E%3Cpath%20d=%27M11.5%204.5%208%208l3.5%203.5%27/%3E%3C/svg%3E"); }
+  #collabStatusBtn::before { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%233a342d%27%20stroke-width=%271.8%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Ccircle%20cx=%279%27%20cy=%278.5%27%20r=%273%27/%3E%3Cpath%20d=%27M3.5%2019c.6-3.3%202.8-5%205.5-5s4.9%201.7%205.5%205%27/%3E%3Ccircle%20cx=%2716.5%27%20cy=%279%27%20r=%272.4%27/%3E%3Cpath%20d=%27M15.5%2014.1c2.6-.3%204.6%201.3%205%204.4%27/%3E%3C/svg%3E"); }
+}
+@media (max-width: 860px) {
+  .note-head .mobile-menu-btn .mobile-menu-icon,
+  .note-head .mobile-menu-btn .mobile-menu-text {
+    display: none !important;
+  }
+}
