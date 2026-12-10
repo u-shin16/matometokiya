@@ -1059,7 +1059,7 @@ function showToast(message, duration = 2600) {
 }
 
 // ── プラン（無料・有料）で使える機能を分ける ──
-// 2026-12-10 決定：無料は「試せる量」。メモ30件・マップ1枚・クイックメモ5件・履歴3日、
+// 2026-12-10 決定：無料は「試せる量」。メモ100件（12/10に30件から変更）・マップ1枚・クイックメモ5件・履歴3日、
 // 同期・共同編集を始める・画像・自分のテンプレート保存・紙の色は有料。
 // 上限の数はサーバー（/api/v1/billing/status の free_limits）から受け取る。
 // プランが分からないうち（読み込み前・課金の設定が無い・通信の失敗）は止めない。
@@ -1413,7 +1413,7 @@ async function refreshBillingStatus() {
     const limits = data.free_limits || {};
     els.appAccountPlanDetail.textContent = pro
       ? `メモ・マインドマップは無制限、AIに頼める回数は1日${data.pro_ai_limit}回。同期・共同編集・画像・Claude連携・紙の色も使えます。`
-      : `無料はメモ${limits.notes ?? 30}件・マインドマップ${limits.mindmaps ?? 1}枚・AI1日${data.free_ai_limit}回まで。月${data.price_yen}円で、メモとマップが無制限、AIが1日${data.pro_ai_limit}回になり、メモとマップの同期・共同編集・画像・履歴の全部・Claude連携・紙の色も使えます。`;
+      : `無料はメモ${limits.notes ?? 100}件・マインドマップ${limits.mindmaps ?? 1}枚・AI1日${data.free_ai_limit}回まで。月${data.price_yen}円で、メモとマップが無制限、AIが1日${data.pro_ai_limit}回になり、メモとマップの同期・共同編集・画像・履歴の全部・Claude連携・紙の色も使えます。`;
     els.appAccountPlanUpgradeBtn.hidden = pro;
     els.appAccountPlanManageBtn.hidden = !data.has_customer;
   } catch (e) {

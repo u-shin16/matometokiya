@@ -263,7 +263,7 @@
       // ?plan=pro を付けて開くと有料プランとして試せる（既定は無料プラン）
       const plan = new URLSearchParams(location.search).get("plan") === "pro" ? "pro" : "free";
       return json({ enabled: true, plan, operator: false, cancel_at_period_end: false, current_period_end: null, has_customer: false, price_yen: 300, free_ai_limit: 3, pro_ai_limit: 100,
-        free_limits: { notes: 30, mindmaps: 1, quick_memos: 5, history_days: 3, ai_assistant: 3, ai_generate: 1 } });
+        free_limits: { notes: 100, mindmaps: 1, quick_memos: 5, history_days: 3, ai_assistant: 3, ai_generate: 1 } });
     }
     if (path === "/api/v1/claude-connect/status") return json({ connected: false, connections: [], mcp_connected_at: null, include_locked: false });
     if (path.startsWith("/api/v1/billing/")) return json({ error: "プレビューでは支払い画面は開きません。" }, 400);

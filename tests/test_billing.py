@@ -70,11 +70,11 @@ class PlanJudgement(unittest.TestCase):
 
 
 class FreePlanLimits(unittest.TestCase):
-    """2026-12-10 決定：無料でできることを絞る（メモ30件・AIで作る1日1回など）。"""
+    """2026-12-10 決定：無料でできることを絞る（メモ100件・AIで作る1日1回など）。"""
 
     def test_free_limits_values(self):
         limits = app_module.free_plan_limits()
-        self.assertEqual(limits["notes"], 30)
+        self.assertEqual(limits["notes"], 100)
         self.assertEqual(limits["mindmaps"], 1)
         self.assertEqual(limits["quick_memos"], 5)
         self.assertEqual(limits["history_days"], 3)
@@ -93,10 +93,10 @@ class FreePlanLimits(unittest.TestCase):
     def test_note_limit_only_for_free_users(self):
         with patch.dict(os.environ, ENV):
             with patch.object(app_module, "_read_user_data", return_value={}), \
-                 patch.object(app_module, "count_active_notes", return_value=30):
+                 patch.object(app_module, "count_active_notes", return_value=100):
                 self.assertTrue(app_module.note_limit_reached("u"))
             with patch.object(app_module, "_read_user_data", return_value={}), \
-                 patch.object(app_module, "count_active_notes", return_value=29):
+                 patch.object(app_module, "count_active_notes", return_value=99):
                 self.assertFalse(app_module.note_limit_reached("u"))
             with patch.object(app_module, "_read_user_data", return_value=pro_data()), \
                  patch.object(app_module, "count_active_notes", return_value=500):

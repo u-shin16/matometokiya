@@ -108,7 +108,7 @@ BLOG_POSTS_BY_SLUG = {post["slug"]: post for post in BLOG_POSTS}
 FAQ_ITEMS = [
     {
         "question": "無料で使えますか？",
-        "answer": "はい、無料プランで使い始められます。無料プランでは、メモは30件、マインドマップは1枚まで作れ、AIは1日3回（AIでメモやマップを作るのは1日1回）使えます。有料プラン（月300円）にすると、メモとマインドマップが無制限になり、メモとマップの同期・共同編集を始めること・画像の添付・履歴の全期間・自分のテンプレート保存・Claude連携・紙の色の変更が使えます。",
+        "answer": "はい、無料プランで使い始められます。無料プランでは、メモは100件、マインドマップは1枚まで作れ、AIは1日3回（AIでメモやマップを作るのは1日1回）使えます。有料プラン（月300円）にすると、メモとマインドマップが無制限になり、メモとマップの同期・共同編集を始めること・画像の添付・履歴の全期間・自分のテンプレート保存・Claude連携・紙の色の変更が使えます。",
     },
     {
         "question": "会員登録は必要ですか？",
@@ -3810,7 +3810,7 @@ PRO_PRICE_YEN = 300
 # メモ／マップ／クイックメモの数、同期、共同編集の開始、画像、履歴、テンプレート保存、紙の色は画面側で止める。
 _ASSISTANT_FREE_DAILY_LIMIT = int(os.getenv("ASSISTANT_FREE_DAILY_LIMIT", "3"))
 FREE_AI_GENERATE_DAILY_LIMIT = int(os.getenv("FREE_AI_GENERATE_DAILY_LIMIT", "1"))
-FREE_NOTE_LIMIT = int(os.getenv("FREE_NOTE_LIMIT", "30"))
+FREE_NOTE_LIMIT = int(os.getenv("FREE_NOTE_LIMIT", "100"))
 FREE_MINDMAP_LIMIT = int(os.getenv("FREE_MINDMAP_LIMIT", "1"))
 FREE_QUICK_MEMO_LIMIT = int(os.getenv("FREE_QUICK_MEMO_LIMIT", "5"))
 FREE_HISTORY_DAYS = int(os.getenv("FREE_HISTORY_DAYS", "3"))
