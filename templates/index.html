@@ -19,7 +19,17 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=static_version('css/style.css')) }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Barlow+Condensed:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-techo.css', v=static_version('css/theme-techo.css')) }}">
+  <link id="themeTechoCss" rel="stylesheet" href="{{ url_for('static', filename='css/theme-techo.css', v=static_version('css/theme-techo.css')) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-classic-compat.css', v=static_version('css/theme-classic-compat.css')) }}">
+  <script>
+    // アプリ設定の「デザイン」で前のデザインを選んだ端末では、新しいデザインのCSSを読まない（画面が出る前に切り替える）
+    try {
+      if (localStorage.getItem("matomeDesign") === "classic") {
+        document.documentElement.dataset.design = "classic";
+        document.getElementById("themeTechoCss").disabled = true;
+      }
+    } catch (e) {}
+  </script>
 
   <!-- 起動時、末尾の<script>群が1本ずつ順番にダウンロードされるのを避けるため、
        先読みして並行取得させる（実行順序やタイミングは変えない）。 -->
@@ -1292,6 +1302,20 @@
           <span>
             <strong>共同編集</strong>
             <small>合言葉で共有ワークスペースへ切り替え</small>
+          </span>
+          <span class="app-management-menu-arrow" aria-hidden="true">›</span>
+        </button>
+
+        <button id="appDesignBtn" class="app-management-menu-btn" type="button">
+          <span class="app-management-menu-icon" aria-hidden="true">
+            <svg class="app-management-menu-svg" viewBox="0 0 64 64" focusable="false">
+              <path d="M14 10h30l8 8v36H14Z"></path>
+              <path d="M22 26h22M22 34h22M22 42h14"></path>
+            </svg>
+          </span>
+          <span>
+            <strong>デザイン</strong>
+            <small id="appDesignState">今は新しいデザイン。押すと前のデザインに戻します</small>
           </span>
           <span class="app-management-menu-arrow" aria-hidden="true">›</span>
         </button>

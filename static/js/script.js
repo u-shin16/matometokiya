@@ -3325,6 +3325,36 @@ els.appMindMapHowToTab?.addEventListener("click", () => showAppHowToView("mindma
 els.appDataInfoBtn?.addEventListener("click", () => openAppInfo("data"));
 els.memoCollabBtn?.addEventListener("click", () => openAppCollabFromAnchor(els.memoCollabBtn));
 els.appCollabBtn?.addEventListener("click", openAppCollab);
+
+// デザインの切り替え（新しい手帳 ⇔ 前のデザイン）。この端末に覚えさせる
+function isClassicDesign() {
+  return document.documentElement.dataset.design === "classic";
+}
+
+function renderDesignState() {
+  const label = document.getElementById("appDesignState");
+  if (!label) return;
+  label.textContent = isClassicDesign()
+    ? "今は前のデザイン。押すと新しいデザインにします"
+    : "今は新しいデザイン。押すと前のデザインに戻します";
+}
+
+function toggleDesign() {
+  const toClassic = !isClassicDesign();
+  const link = document.getElementById("themeTechoCss");
+  if (link) link.disabled = toClassic;
+  if (toClassic) document.documentElement.dataset.design = "classic";
+  else delete document.documentElement.dataset.design;
+  try {
+    if (toClassic) localStorage.setItem("matomeDesign", "classic");
+    else localStorage.removeItem("matomeDesign");
+  } catch (e) {}
+  renderDesignState();
+  showToast(toClassic ? "前のデザインに戻しました。" : "新しいデザインにしました。");
+}
+
+document.getElementById("appDesignBtn")?.addEventListener("click", toggleDesign);
+renderDesignState();
 els.appCollabBack?.addEventListener("click", () => showAppManagementHome(true));
 els.appCollabClose?.addEventListener("click", closeAppManagement);
 els.appCollabHostBtn?.addEventListener("click", () => setCollabJoinRole("host"));

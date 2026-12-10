@@ -1,0 +1,33 @@
+/* =========================================================================
+   前のデザインを選んだとき（html[data-design="classic"]）の調整（2026-12-10）
+   新しいデザインのために足した部品を、前の見た目では目立たないように戻す。
+   新しいデザインのとき（属性なし）は、このファイルは何もしない。
+   ========================================================================= */
+html[data-design="classic"] .title-field {
+  display: contents;
+}
+
+html[data-design="classic"] .title-field-label,
+html[data-design="classic"] .auth-side-sub,
+html[data-design="classic"] .auth-quick-label {
+  display: none;
+}
+
+html[data-design="classic"] .auth-side,
+html[data-design="classic"] .auth-quick,
+html[data-design="classic"] .auth-sheet {
+  display: contents;
+}
+
+/* ピン留め・鍵の印は、前のデザインでは記号で出す */
+html[data-design="classic"] .tree-pin::before {
+  content: "📌";
+}
+
+html[data-design="classic"] .tree-lock::before {
+  content: "🔒";
+}
+
+html[data-design="classic"] .tree-lock.is-open::before {
+  content: "🔓";
+}
