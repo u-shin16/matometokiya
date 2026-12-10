@@ -2290,3 +2290,34 @@ input[type="range"] {
     padding: 14px 16px !important;
   }
 }
+
+/* =========================================================================
+   ピン留め・鍵の印：文字ではなく小さな絵（2026-12-10）
+   - ピン留め＝赤い画びょう、鍵＝墨色の錠前（開いているときは掛け金が上がる）
+   ========================================================================= */
+.tree-pin,
+.tree-lock {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  font-size: 0 !important;
+}
+
+.tree-pin {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8.6 9.6 4.2 14.4' stroke='%233a342d' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='10' cy='6' r='4.3' fill='%23c0392b' stroke='%233a342d' stroke-width='1.1'/%3E%3Ccircle cx='8.8' cy='4.8' r='1.2' fill='%23f3a093'/%3E%3C/svg%3E");
+  transform: rotate(-6deg);
+}
+
+.tree-lock {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 7V5.2a3 3 0 0 1 6 0V7' fill='none' stroke='%233a342d' stroke-width='1.5'/%3E%3Crect x='3' y='7' width='10' height='7.5' rx='1.4' fill='%23f7dd7a' stroke='%233a342d' stroke-width='1.3'/%3E%3Ccircle cx='8' cy='10.6' r='1.1' fill='%233a342d'/%3E%3C/svg%3E");
+}
+
+.tree-lock.is-open {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 7V4.2a3 3 0 0 1 5.8-1.1' fill='none' stroke='%233a342d' stroke-width='1.5'/%3E%3Crect x='3' y='7' width='10' height='7.5' rx='1.4' fill='%23fffdf8' stroke='%233a342d' stroke-width='1.3'/%3E%3Ccircle cx='8' cy='10.6' r='1.1' fill='%233a342d'/%3E%3C/svg%3E");
+}

@@ -6784,7 +6784,7 @@ function renderNoteGrid() {
     if (note.pinned) {
       const pinIcon = document.createElement("span");
       pinIcon.className = "tree-pin";
-      pinIcon.textContent = "ピン";
+      pinIcon.setAttribute("aria-label", "ピン留め中");
       pinIcon.title = "ピン留め中";
       titleRow.appendChild(pinIcon);
     }
@@ -6792,7 +6792,8 @@ function renderNoteGrid() {
       const lockedClosed = !state.unlockedNoteIds.has(note.id);
       const lockIcon = document.createElement("span");
       lockIcon.className = "tree-lock";
-      lockIcon.textContent = lockedClosed ? "鍵" : "開";
+      lockIcon.classList.toggle("is-open", !lockedClosed);
+      lockIcon.setAttribute("aria-label", lockedClosed ? "鍵付きメモ" : "鍵を開いている");
       lockIcon.title = lockedClosed ? "鍵付きメモ" : "このセッションでは開いています";
       titleRow.appendChild(lockIcon);
     }
@@ -8295,7 +8296,7 @@ function renderNode(note, treeCtx) {
   if (note.pinned && note.parent_id === null) {
     const pinIcon = document.createElement("span");
     pinIcon.className = "tree-pin";
-    pinIcon.textContent = "ピン";
+    pinIcon.setAttribute("aria-label", "ピン留め中");
     pinIcon.title = "ピン留め中";
     titleWrap.appendChild(pinIcon);
   }
@@ -8303,7 +8304,8 @@ function renderNode(note, treeCtx) {
   if (note.locked) {
     const lockIcon = document.createElement("span");
     lockIcon.className = "tree-lock";
-    lockIcon.textContent = lockedClosed ? "鍵" : "開";
+    lockIcon.classList.toggle("is-open", !lockedClosed);
+      lockIcon.setAttribute("aria-label", lockedClosed ? "鍵付きメモ" : "鍵を開いている");
     lockIcon.title = lockedClosed ? "鍵付きメモ" : "このセッションでは開いています";
     titleWrap.appendChild(lockIcon);
   }
