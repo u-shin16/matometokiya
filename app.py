@@ -108,7 +108,7 @@ BLOG_POSTS_BY_SLUG = {post["slug"]: post for post in BLOG_POSTS}
 FAQ_ITEMS = [
     {
         "question": "無料で使えますか？",
-        "answer": "はい、まとめときやは無料でご利用いただけます。メモ作成・階層管理・マインドマップ・AI生成・共同編集など、主要な機能はすべて追加費用なしで使えます。",
+        "answer": "はい、無料プランで使い始められます。無料プランでは、メモは30件、マインドマップは1枚まで作れ、AIは1日3回（AIでメモやマップを作るのは1日1回）使えます。有料プラン（月300円）にすると、メモとマインドマップが無制限になり、メモとマップの同期・共同編集を始めること・画像の添付・履歴の全期間・自分のテンプレート保存・Claude連携・紙の色の変更が使えます。",
     },
     {
         "question": "会員登録は必要ですか？",
@@ -120,7 +120,7 @@ FAQ_ITEMS = [
     },
     {
         "question": "他の人と一緒に編集できますか？",
-        "answer": "はい。「共同編集」機能を使うと、合言葉を伝えるだけで複数人が同じメモをリアルタイムで編集できます。",
+        "answer": "はい。「共同編集」機能を使うと、合言葉を伝えるだけで複数人が同じメモをリアルタイムで編集できます。共同編集を始める（ホストになる）には有料プランが必要です。招かれて参加するのは無料プランでもできます。",
     },
     {
         "question": "AIでメモを作るとき、入力した内容は保存されますか？",
@@ -128,7 +128,7 @@ FAQ_ITEMS = [
     },
     {
         "question": "AIアシスタント（Claude）と連携できますか？",
-        "answer": "はい。アカウント画面の「Claude連携」で登録コマンドを発行し、ターミナルで1回実行すると、Claude Codeからメモやtodoの確認・作成・整理を頼めるようになります。鍵付きメモの内容は設定でオンにしない限り渡りません。メモの削除もゴミ箱への移動なので、いつでも元に戻せます。",
+        "answer": "はい（有料プランの機能です）。アカウント画面の「Claude連携」で登録コマンドを発行し、ターミナルで1回実行すると、Claude Codeからメモやtodoの確認・作成・整理を頼めるようになります。鍵付きメモの内容は設定でオンにしない限り渡りません。メモの削除もゴミ箱への移動なので、いつでも元に戻せます。",
     },
     {
         "question": "作成したメモを他の形式で書き出せますか？",
@@ -3180,10 +3180,11 @@ def consume_generate_quota(uid: str) -> int:
         user_data = (snap.to_dict() or {}) if snap.exists else {}
         usage = user_data.get("ai_generate_usage")
         count = usage.get("count", 0) if isinstance(usage, dict) and usage.get("date") == today else 0
-        if count >= _AI_GENERATE_DAILY_LIMIT:
-            raise GenerateLimitError()
+        limit = ai_generate_daily_limit(uid, user_data)
+        if count >= limit:
+            raise GenerateLimitError(limit)
         transaction.set(ref, {"ai_generate_usage": {"date": today, "count": count + 1}}, merge=True)
-        return _AI_GENERATE_DAILY_LIMIT - count - 1
+        return limit - count - 1
 
     return bump(db.transaction())
 
@@ -3194,9 +3195,13 @@ def _consume_ai_generate_quota(uid: str):
     入力ミスで400を返したときにも1回分減ってしまう。"""
     try:
         consume_generate_quota(uid)
-    except GenerateLimitError:
+    except GenerateLimitError as limit_error:
+        limit = limit_error.args[0] if limit_error.args else _AI_GENERATE_DAILY_LIMIT
+        message = f"AIメモ・AIマインドマップは1日{limit}回までです。明日また使えます。"
+        if billing_enabled() and not is_pro_user(uid):
+            message = f"無料プランのAIメモ・AIマインドマップは1日{limit}回までです。有料プラン（月{PRO_PRICE_YEN}円）なら1日{_AI_GENERATE_DAILY_LIMIT}回まで使えます。"
         return (
-            jsonify(error=f"AIメモ・AIマインドマップは1日{_AI_GENERATE_DAILY_LIMIT}回までです。明日また使えます。"),
+            jsonify(error=message),
             429,
             {"Cache-Control": "no-store"},
         )
@@ -3349,6 +3354,9 @@ def run_assistant_tool(uid: str, name: str, arguments: dict, actions: list) -> s
         note_id = _mcp_note_id_arg(arguments)
         if _assistant_note_is_locked(uid, note_id):
             raise McpToolError("鍵付きメモはAIからは変更できません。")
+
+    if name == "create_note" and note_limit_reached(uid):
+        raise McpToolError(NOTE_LIMIT_MESSAGE)
 
     result = run_mcp_tool(uid, True, name, arguments or {})
     if name in ("create_note", "update_note", "move_note", "complete_todo"):
@@ -3797,7 +3805,15 @@ def api_ai_mindmap():
 # 3つそろうまでは「課金なし」の動きのまま。つまり、設定を入れない限り今までと変わらない。
 # カード番号はこちらでは扱わない（Stripeの画面で入力される）。
 PRO_PRICE_YEN = 300
-_ASSISTANT_FREE_DAILY_LIMIT = int(os.getenv("ASSISTANT_FREE_DAILY_LIMIT", "10"))
+# 2026-12-10 決定：無料でできることを「試せる量」に絞る（判断記録/20261210_有料プランの中身を広げる.md）。
+# サーバーで確実に止めるのは AI・AIで作る回数・AIが作るメモの数・Claude連携。
+# メモ／マップ／クイックメモの数、同期、共同編集の開始、画像、履歴、テンプレート保存、紙の色は画面側で止める。
+_ASSISTANT_FREE_DAILY_LIMIT = int(os.getenv("ASSISTANT_FREE_DAILY_LIMIT", "3"))
+FREE_AI_GENERATE_DAILY_LIMIT = int(os.getenv("FREE_AI_GENERATE_DAILY_LIMIT", "1"))
+FREE_NOTE_LIMIT = int(os.getenv("FREE_NOTE_LIMIT", "30"))
+FREE_MINDMAP_LIMIT = int(os.getenv("FREE_MINDMAP_LIMIT", "1"))
+FREE_QUICK_MEMO_LIMIT = int(os.getenv("FREE_QUICK_MEMO_LIMIT", "5"))
+FREE_HISTORY_DAYS = int(os.getenv("FREE_HISTORY_DAYS", "3"))
 _ASSISTANT_PRO_DAILY_LIMIT = int(os.getenv("ASSISTANT_PRO_DAILY_LIMIT", "100"))
 _PRO_ACTIVE_STATUSES = {"active", "trialing"}
 CLAUDE_PLAN_REQUIRED_MESSAGE = "Claude連携は有料プラン（月300円）で使えます。アカウント画面から有料プランにできます。"
@@ -3841,6 +3857,47 @@ def assistant_daily_limit(uid: str, user_data: dict | None = None) -> int:
     if not billing_enabled():
         return _ASSISTANT_DAILY_LIMIT
     return _ASSISTANT_PRO_DAILY_LIMIT if is_pro_user(uid, user_data) else _ASSISTANT_FREE_DAILY_LIMIT
+
+
+def ai_generate_daily_limit(uid: str, user_data: dict | None = None) -> int:
+    """AIメモ・AIマインドマップの1日の上限。課金の設定が無いうちは今まで通り。"""
+    if not billing_enabled() or is_pro_user(uid, user_data):
+        return _AI_GENERATE_DAILY_LIMIT
+    return FREE_AI_GENERATE_DAILY_LIMIT
+
+
+def free_plan_limits() -> dict:
+    """無料プランの上限（画面側で使う）。"""
+    return {
+        "notes": FREE_NOTE_LIMIT,
+        "mindmaps": FREE_MINDMAP_LIMIT,
+        "quick_memos": FREE_QUICK_MEMO_LIMIT,
+        "history_days": FREE_HISTORY_DAYS,
+        "ai_assistant": _ASSISTANT_FREE_DAILY_LIMIT,
+        "ai_generate": FREE_AI_GENERATE_DAILY_LIMIT,
+    }
+
+
+def count_active_notes(uid: str, stop_at: int | None = None) -> int:
+    """ゴミ箱に入っていないメモの数。stop_at まで数えたら打ち切る。"""
+    count = 0
+    for doc in get_firestore_client().collection("users").document(uid).collection("notes").select(["deleted"]).stream():
+        if (doc.to_dict() or {}).get("deleted"):
+            continue
+        count += 1
+        if stop_at is not None and count >= stop_at:
+            break
+    return count
+
+
+def note_limit_reached(uid: str) -> bool:
+    """無料プランでメモの上限に達しているか。課金の設定が無いうち・有料会員は常にFalse。"""
+    if not billing_enabled() or is_pro_user(uid):
+        return False
+    return count_active_notes(uid, stop_at=FREE_NOTE_LIMIT) >= FREE_NOTE_LIMIT
+
+
+NOTE_LIMIT_MESSAGE = f"無料プランのメモは{FREE_NOTE_LIMIT}件までです。有料プラン（月{PRO_PRICE_YEN}円）なら無制限に作れます。"
 
 
 def _earliest_claude_connection(user_data: dict) -> datetime | None:
@@ -3930,6 +3987,7 @@ def api_billing_status():
         price_yen=PRO_PRICE_YEN,
         free_ai_limit=_ASSISTANT_FREE_DAILY_LIMIT,
         pro_ai_limit=_ASSISTANT_PRO_DAILY_LIMIT,
+        free_limits=free_plan_limits(),
     )
     response.headers["Cache-Control"] = "no-store"
     return response

@@ -2623,3 +2623,40 @@ input[type="range"] {
     white-space: nowrap;
   }
 }
+
+/* =========================================================================
+   紙の色（有料プラン・2026-12-10）。html[data-paper] で紙と書く欄の色だけを変える
+   ========================================================================= */
+html[data-paper="blue"] {
+  --paper: #f1f6f8;
+  --paper-2: #e6eff3;
+  --sheet: #fafdfe;
+  --paper-line: #d3e0e6;
+  --paper-dot: #dbe6ea;
+}
+
+html[data-paper="pink"] {
+  --paper: #fbf2f2;
+  --paper-2: #f5e6e7;
+  --sheet: #fffafa;
+  --paper-line: #ead4d6;
+  --paper-dot: #efdfe0;
+}
+
+html[data-paper="green"] {
+  --paper: #f3f6ec;
+  --paper-2: #e9efdd;
+  --sheet: #fbfdf7;
+  --paper-line: #d9e2c8;
+  --paper-dot: #e1e8d3;
+}
+
+.plan-notice {
+  margin-top: 14px !important;
+  padding: 10px 14px !important;
+  border: 1.5px dashed var(--ink-faint) !important;
+  border-radius: 4px;
+  background: rgba(247, 221, 122, 0.25) !important;
+  color: var(--ink-soft) !important;
+  grid-column: 1 / -1;
+}

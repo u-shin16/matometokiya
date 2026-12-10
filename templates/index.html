@@ -379,7 +379,7 @@
                 <span class="btn-label">送信</span>
               </button>
             </form>
-            <p id="aiAssistantNote" class="ai-assistant-note">内容はGoogle Gemini APIに送られます。マインドマップ画面と合わせて1日50回まで。</p>
+            <p id="aiAssistantNote" class="ai-assistant-note">内容はGoogle Gemini APIに送られます。マインドマップ画面と合わせて、無料プランは1日3回、有料プランは1日100回まで。</p>
           </section>
           <div id="noteAiGenerateSection" class="mindmap-ai-body" role="tabpanel" aria-labelledby="aiGenerateTab" hidden>
             <label class="mindmap-field">
@@ -1115,7 +1115,7 @@
                 <span class="btn-label">送信</span>
               </button>
             </form>
-            <p id="mindMapAssistantNote" class="ai-assistant-note">内容はGoogle Gemini APIに送られます。メモ画面と合わせて1日50回まで。</p>
+            <p id="mindMapAssistantNote" class="ai-assistant-note">内容はGoogle Gemini APIに送られます。メモ画面と合わせて、無料プランは1日3回、有料プランは1日100回まで。</p>
           </section>
           <div id="mindMapAiGenerateSection" class="mindmap-ai-body" role="tabpanel" aria-labelledby="mindMapGenerateTab" hidden>
             <label class="mindmap-field">
@@ -1316,6 +1316,20 @@
           <span>
             <strong>デザイン</strong>
             <small id="appDesignState">今は新しいデザイン。押すと前のデザインに戻します</small>
+          </span>
+          <span class="app-management-menu-arrow" aria-hidden="true">›</span>
+        </button>
+
+        <button id="appPaperBtn" class="app-management-menu-btn" type="button">
+          <span class="app-management-menu-icon" aria-hidden="true">
+            <svg class="app-management-menu-svg" viewBox="0 0 64 64" focusable="false">
+              <path d="M12 14h40v36H12Z"></path>
+              <path d="M12 26h40M24 14v36"></path>
+            </svg>
+          </span>
+          <span>
+            <strong>紙の色</strong>
+            <small id="appPaperState">押すと紙の色が変わります</small>
           </span>
           <span class="app-management-menu-arrow" aria-hidden="true">›</span>
         </button>

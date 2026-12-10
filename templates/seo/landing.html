@@ -1,7 +1,7 @@
 {% extends "seo_base.html" %}
 
 {% block title %}階層メモ アプリ｜{{ site_name }}{% endblock %}
-{% block description %}やることやアイデアが頭の中でごちゃごちゃになっていませんか。{{ site_name }}は、思いついたことを階層メモとマインドマップで整理できる無料アプリです。AI自動生成や共同編集、Claude Code連携（MCP）にも対応しています。{% endblock %}
+{% block description %}やることやアイデアが頭の中でごちゃごちゃになっていませんか。{{ site_name }}は、思いついたことを階層メモとマインドマップで整理できる、無料で始められるアプリです。AI自動生成や共同編集、Claude Code連携（MCP）にも対応しています。{% endblock %}
 
 {% block structured_data %}
 <script type="application/ld+json">{{ webapp_jsonld | tojson }}</script>
@@ -26,13 +26,13 @@
   <div class="seo-card-grid">
     <div class="seo-card">
       <div class="seo-card-icon" aria-hidden="true">🗂️</div>
-      <h3>親メモをいくつでも作れる階層管理</h3>
+      <h3>ジャンルごとに分けられる階層管理</h3>
       <p>ジャンルごとに親メモを分け、その下に子メモをどこまでも階層化。テーマが増えても迷子になりません。</p>
     </div>
     <div class="seo-card">
       <div class="seo-card-icon" aria-hidden="true">🧠</div>
       <h3>メモとマインドマップの双方向同期</h3>
-      <p>文章で書いたメモをマインドマップに変換したり、マインドマップの変更をメモへ反映したり、自由に行き来できます。</p>
+      <p>文章で書いたメモをマインドマップに変換したり、マインドマップの変更をメモへ反映したり、自由に行き来できます（有料プラン）。</p>
     </div>
     <div class="seo-card">
       <div class="seo-card-icon" aria-hidden="true">✨</div>
@@ -42,7 +42,7 @@
     <div class="seo-card">
       <div class="seo-card-icon" aria-hidden="true">🤝</div>
       <h3>合言葉だけで始められる共同編集</h3>
-      <p>4桁の合言葉を伝えるだけで、家族やチームと同じメモをリアルタイムに編集できます。</p>
+      <p>4桁の合言葉を伝えるだけで、家族やチームと同じメモをリアルタイムに編集できます（始めるのは有料プラン、参加は無料）。</p>
     </div>
     <div class="seo-card">
       <div class="seo-card-icon" aria-hidden="true">🤖</div>

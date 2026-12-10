@@ -69,6 +69,50 @@ class PlanJudgement(unittest.TestCase):
             self.assertFalse(app_module.claude_connect_allowed("u"))
 
 
+class FreePlanLimits(unittest.TestCase):
+    """2026-12-10 決定：無料でできることを絞る（メモ30件・AIで作る1日1回など）。"""
+
+    def test_free_limits_values(self):
+        limits = app_module.free_plan_limits()
+        self.assertEqual(limits["notes"], 30)
+        self.assertEqual(limits["mindmaps"], 1)
+        self.assertEqual(limits["quick_memos"], 5)
+        self.assertEqual(limits["history_days"], 3)
+        self.assertEqual(limits["ai_assistant"], 3)
+        self.assertEqual(limits["ai_generate"], 1)
+
+    def test_ai_generate_limit_by_plan(self):
+        with patch.dict(os.environ, ENV):
+            self.assertEqual(app_module.ai_generate_daily_limit("u", {}), app_module.FREE_AI_GENERATE_DAILY_LIMIT)
+            self.assertEqual(app_module.ai_generate_daily_limit("u", pro_data()), app_module._AI_GENERATE_DAILY_LIMIT)
+            self.assertEqual(app_module.ai_generate_daily_limit("owner", {}), app_module._AI_GENERATE_DAILY_LIMIT)
+        with patch.dict(os.environ, {k: "" for k in ENV}):
+            # 課金の設定が無いうちは今までどおり
+            self.assertEqual(app_module.ai_generate_daily_limit("u", {}), app_module._AI_GENERATE_DAILY_LIMIT)
+
+    def test_note_limit_only_for_free_users(self):
+        with patch.dict(os.environ, ENV):
+            with patch.object(app_module, "_read_user_data", return_value={}), \
+                 patch.object(app_module, "count_active_notes", return_value=30):
+                self.assertTrue(app_module.note_limit_reached("u"))
+            with patch.object(app_module, "_read_user_data", return_value={}), \
+                 patch.object(app_module, "count_active_notes", return_value=29):
+                self.assertFalse(app_module.note_limit_reached("u"))
+            with patch.object(app_module, "_read_user_data", return_value=pro_data()), \
+                 patch.object(app_module, "count_active_notes", return_value=500):
+                self.assertFalse(app_module.note_limit_reached("u"))
+        with patch.dict(os.environ, {k: "" for k in ENV}), \
+             patch.object(app_module, "count_active_notes", return_value=500):
+            self.assertFalse(app_module.note_limit_reached("u"))
+
+    def test_assistant_cannot_create_note_over_limit(self):
+        with patch.object(app_module, "note_limit_reached", return_value=True), \
+             patch.object(app_module, "run_mcp_tool") as run:
+            with self.assertRaises(app_module.McpToolError):
+                app_module.run_assistant_tool("u", "create_note", {"title": "x"}, [])
+            run.assert_not_called()
+
+
 class Endpoints(unittest.TestCase):
     def setUp(self):
         self.client = app_module.app.test_client()

@@ -1050,10 +1050,129 @@ function downloadMindMapAsPdf() {
 
 // ── /ダウンロードユーティリティ ────────────────────────────
 
-function showToast(message) {
+let toastTimer = null;
+function showToast(message, duration = 2600) {
   els.toast.textContent = message;
   els.toast.classList.add("show");
-  setTimeout(() => els.toast.classList.remove("show"), 2600);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove("show"), duration);
+}
+
+// ── プラン（無料・有料）で使える機能を分ける ──
+// 2026-12-10 決定：無料は「試せる量」。メモ30件・マップ1枚・クイックメモ5件・履歴3日、
+// 同期・共同編集を始める・画像・自分のテンプレート保存・紙の色は有料。
+// 上限の数はサーバー（/api/v1/billing/status の free_limits）から受け取る。
+// プランが分からないうち（読み込み前・課金の設定が無い・通信の失敗）は止めない。
+const planState = { loaded: false, enabled: false, pro: true, limits: null, priceYen: 300 };
+
+async function loadPlanState() {
+  const user = auth?.currentUser;
+  if (!user) return;
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetch("/api/v1/billing/status", { headers: { Authorization: `Bearer ${idToken}` } });
+    const data = await res.json();
+    if (!res.ok) return;
+    planState.enabled = Boolean(data.enabled);
+    planState.pro = !data.enabled || data.plan === "pro";
+    planState.limits = data.free_limits || null;
+    planState.priceYen = data.price_yen || planState.priceYen;
+    planState.loaded = true;
+    applyPaperColor();
+    if (els.noteHistoryOverlay && !els.noteHistoryOverlay.hidden) renderNoteHistory();
+  } catch (e) {
+    console.error("[plan] status error", e);
+  }
+}
+
+function isFreePlan() {
+  return planState.loaded && planState.enabled && !planState.pro;
+}
+
+function freeLimit(kind) {
+  return isFreePlan() ? Number(planState.limits?.[kind]) || null : null;
+}
+
+function showPlanToast(message) {
+  showToast(`${message} アカウント画面から有料プラン（月${planState.priceYen}円）にできます。`, 5200);
+}
+
+// 有料プランだけの機能。無料なら案内を出して true を返す（呼び出し側は中止する）。
+function blockIfFreeFeature(featureName) {
+  if (!isFreePlan()) return false;
+  showPlanToast(`${featureName}は有料プランの機能です。`);
+  return true;
+}
+
+// 共同作業中（ほかの人のワークスペース）では、自分のプランの数の上限は数えない。
+function blockIfNoteLimit(adding = 1) {
+  const limit = freeLimit("notes");
+  if (!limit || isCollabActive()) return false;
+  if (getNotes().length + adding <= limit) return false;
+  showPlanToast(`無料プランのメモは${limit}件までです。`);
+  return true;
+}
+
+async function blockIfMindMapLimit() {
+  const limit = freeLimit("mindmaps");
+  if (!limit || isCollabActive()) return false;
+  try {
+    const snap = await mindMapsCollection().get();
+    const count = snap.docs.filter(doc => !doc.data()?.deleted).length;
+    if (count < limit) return false;
+  } catch (e) {
+    return false;
+  }
+  showPlanToast(`無料プランのマインドマップは${limit}枚までです。`);
+  return true;
+}
+
+function blockIfQuickMemoLimit() {
+  const limit = freeLimit("quick_memos");
+  if (!limit) return false;
+  if ((state.quickMemos?.length ?? 0) < limit) return false;
+  showPlanToast(`無料プランのクイックメモは${limit}件までです。`);
+  return true;
+}
+
+// 紙の色（有料プラン）。端末ごとに覚える。無料に戻ったら生成りに戻す。
+const PAPER_COLORS = [
+  { id: "",      label: "生成り" },
+  { id: "blue",  label: "水色" },
+  { id: "pink",  label: "桜色" },
+  { id: "green", label: "若草色" },
+];
+
+function applyPaperColor() {
+  let id = "";
+  try { id = localStorage.getItem("matomePaper") || ""; } catch (e) {}
+  if (isFreePlan()) id = "";
+  if (id) document.documentElement.dataset.paper = id;
+  else delete document.documentElement.dataset.paper;
+  renderPaperColorState();
+}
+
+function renderPaperColorState() {
+  const label = document.getElementById("appPaperState");
+  if (!label) return;
+  const id = document.documentElement.dataset.paper || "";
+  const current = PAPER_COLORS.find(c => c.id === id) || PAPER_COLORS[0];
+  label.textContent = isFreePlan()
+    ? "有料プランで、紙の色を選べます"
+    : `今は${current.label}。押すと次の色に変わります`;
+}
+
+function cyclePaperColor() {
+  if (blockIfFreeFeature("紙の色を選ぶこと")) return;
+  const id = document.documentElement.dataset.paper || "";
+  const index = PAPER_COLORS.findIndex(c => c.id === id);
+  const next = PAPER_COLORS[(index + 1) % PAPER_COLORS.length];
+  try {
+    if (next.id) localStorage.setItem("matomePaper", next.id);
+    else localStorage.removeItem("matomePaper");
+  } catch (e) {}
+  applyPaperColor();
+  showToast(`紙の色を${next.label}にしました。`);
 }
 
 const mobileMenuMql = window.matchMedia("(max-width: 860px)");
@@ -1291,9 +1410,10 @@ async function refreshBillingStatus() {
     } else {
       els.appAccountPlanStatus.textContent = "無料プラン";
     }
+    const limits = data.free_limits || {};
     els.appAccountPlanDetail.textContent = pro
-      ? `AIに頼める回数は1日${data.pro_ai_limit}回、Claude連携も使えます。`
-      : `月${data.price_yen}円で、AIに頼める回数が1日${data.free_ai_limit}回から${data.pro_ai_limit}回になり、Claude連携も使えます。`;
+      ? `メモ・マインドマップは無制限、AIに頼める回数は1日${data.pro_ai_limit}回。同期・共同編集・画像・Claude連携・紙の色も使えます。`
+      : `無料はメモ${limits.notes ?? 30}件・マインドマップ${limits.mindmaps ?? 1}枚・AI1日${data.free_ai_limit}回まで。月${data.price_yen}円で、メモとマップが無制限、AIが1日${data.pro_ai_limit}回になり、メモとマップの同期・共同編集・画像・履歴の全部・Claude連携・紙の色も使えます。`;
     els.appAccountPlanUpgradeBtn.hidden = pro;
     els.appAccountPlanManageBtn.hidden = !data.has_customer;
   } catch (e) {
@@ -2899,6 +3019,9 @@ async function joinCollabRoom(passphrase, requestedRole = state.collabJoinRole) 
   if (role === "guest" && isNewRoom) {
     throw new Error("この合言葉の共同ルームはまだありません。ホストに作成してもらってください。");
   }
+  if (role === "host" && isNewRoom && isFreePlan()) {
+    throw new Error(`共同編集を始めるのは有料プラン（月${planState.priceYen}円）の機能です。招かれて参加するのは無料でできます。`);
+  }
   if (role === "host" && isNewRoom && !state.selectedId && !standaloneMindMapId) {
     throw new Error("共有したい親メモかマインドマップを開いてから、共同編集を開始してください。");
   }
@@ -3355,6 +3478,8 @@ function toggleDesign() {
 
 document.getElementById("appDesignBtn")?.addEventListener("click", toggleDesign);
 renderDesignState();
+document.getElementById("appPaperBtn")?.addEventListener("click", cyclePaperColor);
+applyPaperColor();
 els.appCollabBack?.addEventListener("click", () => showAppManagementHome(true));
 els.appCollabClose?.addEventListener("click", closeAppManagement);
 els.appCollabHostBtn?.addEventListener("click", () => setCollabJoinRole("host"));
@@ -4450,6 +4575,7 @@ async function convertSelectedNoteToMindMap(noteId = state.selectedId) {
       return;
     }
     if (blockMindMapSyncForGuest()) return;
+    if (!isCollabActive() && blockIfFreeFeature("メモとマインドマップの同期")) return;
 
     await saveCurrentEditorNow();
     if (state.mindMap) await saveMindMapNow();
@@ -4497,6 +4623,7 @@ async function convertSelectedNoteToMindMap(noteId = state.selectedId) {
 async function convertCurrentMindMapToNotes(rootNodeId = null) {
   if (isMindMapPresentationMode()) return;
   if (blockMindMapSyncForGuest()) return;
+  if (!isCollabActive() && blockIfFreeFeature("メモとマインドマップの同期")) return;
   try {
     if (!state.mindMap) {
       showToast("変換するマインドマップがありません。");
@@ -7057,6 +7184,7 @@ async function saveQuickMemo() {
       if (memo) memo.text = text;
       cancelQuickMemoEdit();
     } else {
+      if (blockIfQuickMemoLimit()) return;
       const memo = { id: makeId(), text, created_at: nowIso() };
       await quickMemosCollection().doc(memo.id).set(memo);
       state.quickMemos.unshift(memo);
@@ -7212,6 +7340,7 @@ async function moveQuickMemoToHierarchy(parentId) {
   hideDestinationPicker();
   if (blockIfGuestReadOnly()) return;
   if (parentId === null && blockNewRootMemoInCollab()) return;
+  if (blockIfNoteLimit()) return;
   if (parentId && !await ensureNoteAccess(parentId)) return;
 
   // 開いて書き足した内容（まだ保存していない分）も一緒に移す。
@@ -7890,6 +8019,15 @@ function setNoteHistoryClearedAt(value) {
 
 // 常に「直近3日分」だけを表示するため、実装日時・全履歴削除の実行日時・
 // 3日前の時刻のうち、一番新しいものを下限として使う。
+// 無料プランの履歴は直近の数日だけ。一覧の下に案内を出す。
+function renderFreeHistoryNotice(days) {
+  if (!days || !els.noteHistoryItems) return;
+  const notice = document.createElement("p");
+  notice.className = "note-grid-empty plan-notice";
+  notice.textContent = `無料プランの履歴は${days}日分です。有料プラン（月${planState.priceYen}円）なら全部さかのぼれます。`;
+  els.noteHistoryItems.appendChild(notice);
+}
+
 function getNoteHistoryCutoff() {
   const rollingWindowStart = nowIso(new Date(Date.now() - NOTE_HISTORY_DAYS * 24 * 60 * 60 * 1000));
   // nowIsoは秒までしか持たないため、「全履歴を削除」した直後・同じ秒に編集した分は
@@ -7917,7 +8055,12 @@ function clearNoteHistory() {
 function renderNoteHistory() {
   if (!els.noteHistoryItems) return;
   els.noteHistoryItems.innerHTML = "";
-  const cutoff = getNoteHistoryCutoff();
+  let cutoff = getNoteHistoryCutoff();
+  const freeHistoryDays = freeLimit("history_days");
+  if (freeHistoryDays) {
+    const freeStart = nowIso(new Date(Date.now() - freeHistoryDays * 24 * 60 * 60 * 1000));
+    if (freeStart > cutoff) cutoff = freeStart;
+  }
   const entries = getNotes()
     .filter(note => note.updated_at && note.updated_at >= cutoff)
     .sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")))
@@ -7926,8 +8069,11 @@ function renderNoteHistory() {
   if (entries.length === 0) {
     const empty = document.createElement("p");
     empty.className = "note-grid-empty";
-    empty.textContent = "履歴はまだありません。";
+    empty.textContent = freeHistoryDays
+      ? `この${freeHistoryDays}日の履歴はまだありません。`
+      : "履歴はまだありません。";
     els.noteHistoryItems.appendChild(empty);
+    renderFreeHistoryNotice(freeHistoryDays);
     return;
   }
 
@@ -7968,6 +8114,7 @@ function renderNoteHistory() {
     card.addEventListener("click", () => openNoteFromHistory(note.id));
     els.noteHistoryItems.appendChild(card);
   });
+  renderFreeHistoryNotice(freeHistoryDays);
 }
 
 function openNoteHistoryOverlay() {
@@ -9565,6 +9712,7 @@ async function generateNoteWithAI() {
   if (els.noteAiGenerateBtn?.disabled) return;
   const parentId = state.noteAiParentId ?? null;
   if (parentId === null && blockNewRootMemoInCollab()) return;
+  if (blockIfNoteLimit()) return;
   if (parentId && !await ensureNoteAccess(parentId, { keepLocked: true })) return;
   const btn   = els.noteAiGenerateBtn;
   const errEl = els.noteAiError;
@@ -9676,6 +9824,7 @@ async function createNote(parentId) {
     if (blockIfGuestReadOnly()) return;
     const pid = parentId ?? null;
     if (pid === null && blockNewRootMemoInCollab()) return;
+    if (blockIfNoteLimit()) return;
     if (pid && !await ensureNoteAccess(pid)) return;
     const ts  = nowIso();
     const note = {
@@ -10409,6 +10558,7 @@ async function generateMindMapWithAI() {
   // Ctrl/Cmd+Enterでの二重生成を防ぐ（generateNoteWithAIと同じ理由）
   if (els.mindMapAiGenerateBtn?.disabled) return;
   if (blockNewMindMapInCollab()) return;
+  if (await blockIfMindMapLimit()) return;
   const btn = els.mindMapAiGenerateBtn;
   const errEl = els.mindMapAiError;
   const requestData = prepareAiRequest(els.mindMapAiPrompt, els.mindMapAiFile, errEl);
@@ -10482,6 +10632,7 @@ function closeMindMapTemplatesPanel() {
 async function saveMindMapAsTemplate() {
   if (isMindMapPresentationMode()) return;
   if (!state.mindMap) return;
+  if (blockIfFreeFeature("自分のテンプレートを保存すること")) return;
   const name = els.mindMapTemplateNameInput.value.trim();
   if (!name) { showToast("テンプレート名を入力してください。"); return; }
   const nodes = getMindMapNodes();
@@ -10513,6 +10664,7 @@ async function saveMindMapAsTemplate() {
 async function applyMindMapTemplate(templateId) {
   if (isMindMapPresentationMode()) return;
   if (blockNewMindMapInCollab()) return;
+  if (await blockIfMindMapLimit()) return;
   const template = state.mindMapTemplates.find(t => t.id === templateId);
   if (!template) return;
   if (state.mindMap) await saveMindMapNow();
@@ -10593,6 +10745,7 @@ let templateSaving = false;
 async function saveSelectedNoteAsTemplate() {
   // ボタンとEnterの両方から呼ばれるので、保存中の2回目は無視する（同じテンプレートが2件できないように）
   if (templateSaving) return;
+  if (blockIfFreeFeature("自分のテンプレートを保存すること")) return;
   const note = getSelectedNote();
   if (!note) { showToast("先にメモを選択してください。"); return; }
   const name = els.templateNameInput.value.trim();
@@ -10664,6 +10817,7 @@ async function applyTemplate(templateId, parentId) {
     if (parentId && !await ensureNoteAccess(parentId, { keepLocked: true })) return;
 
     const created = createNotesFromTemplate(template.tree, parentId, nextOrderForNewNote(parentId));
+    if (blockIfNoteLimit(created.length)) return;
     created[0].title = String(template.name || "新しいメモ").slice(0, 120);
 
     await writeNotesBatch(created);
@@ -12493,6 +12647,7 @@ function formatListDate(iso) {
 async function createNewMindMap() {
   if (isMindMapPresentationMode()) return;
   if (blockNewMindMapInCollab()) return;
+  if (await blockIfMindMapLimit()) return;
   if (state.mindMap) await saveMindMapNow();
   const map = createDefaultMindMap();
   const previous = state.mindMap;
@@ -13825,6 +13980,7 @@ function replaceMediaElementSource(figure, item) {
 async function uploadMedia(noteId, files) {
   const note = state.data.notes.find(n => n.id === noteId);
   if (!note) return;
+  if (!isCollabActive() && blockIfFreeFeature("画像・動画を貼ること")) return;
 
   for (const file of [...files]) {
     if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
@@ -17111,6 +17267,7 @@ if (!auth) {
       }
 
       void refreshAgent();
+      void loadPlanState();
       showApp();
       updateAccountUI(user);
       try {
