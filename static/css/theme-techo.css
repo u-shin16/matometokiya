@@ -1453,84 +1453,152 @@ input[type="range"] {
   color: var(--pen-red) !important;
 }
 
-/* ---------- ログイン：手帳の表紙 ---------- */
+/* ---------- ログイン：机に置いたリング綴じのメモ帳（スケッチ風・2026-12-10） ----------
+   アプリの中と同じ部品でそろえる：手描きの線、テープ、蛍光ペン、白い紙の入力欄 */
 .auth-overlay {
   background: var(--desk) !important;
 }
 
 .auth-dialog {
   position: relative;
-  padding: 0 !important;
-  overflow: hidden;
-  background: #36505f !important;
-  border-radius: 6px 10px 10px 6px !important;
-  box-shadow: inset 10px 0 0 rgba(0,0,0,0.18), 0 30px 60px rgba(0,0,0,0.45) !important;
+  overflow: visible !important;
+  padding: 54px 38px 30px !important;
+  background: var(--paper) !important;
+  border: 2px solid var(--pencil, #3a342d) !important;
+  border-radius: 255px 12px 225px 10px / 10px 225px 12px 255px !important;
+  box-shadow: 6px 7px 0 rgba(58, 52, 45, 0.16) !important;
+  color: var(--ink) !important;
 }
 
-.auth-dialog > * {
-  margin-left: 0;
-}
-
+/* 上：リングの穴 */
 .auth-dialog::before {
   content: "";
-  display: block;
-  height: 18px;
+  position: absolute;
+  top: -11px;
+  left: 26px;
+  right: 26px;
+  height: 26px;
+  background:
+    radial-gradient(circle at 50% 70%, var(--desk) 0 5px, transparent 5.5px) 0 0 / 28px 26px repeat-x,
+    linear-gradient(90deg, transparent 0 11px, #8d8577 11px 14px, transparent 14px) 0 0 / 28px 16px repeat-x;
+  pointer-events: none;
 }
 
-
-.auth-dialog {
-  padding: 28px 34px 30px 44px !important;
+/* 右上：テープ */
+.auth-dialog::after {
+  content: "";
+  position: absolute;
+  top: 26px;
+  right: -22px;
+  width: 92px;
+  height: 24px;
+  background: rgba(170, 205, 225, 0.72);
+  transform: rotate(32deg);
+  pointer-events: none;
 }
 
+/* アプリ名：黄色の付箋 */
 .auth-dialog .auth-eyebrow {
   display: inline-block;
-  background: var(--paper);
+  background: var(--marker) !important;
   color: var(--ink) !important;
   font-family: var(--hand);
+  font-weight: 600;
   font-size: 20px !important;
-  padding: 10px 22px;
-  border: 1px solid #d7c9ae;
-  box-shadow: 0 2px 0 rgba(0,0,0,0.15);
-  margin-bottom: 18px !important;
+  letter-spacing: 0.06em;
+  padding: 8px 20px;
+  border: 1.6px solid var(--pencil, #3a342d);
+  border-radius: 2px;
+  box-shadow: 2px 3px 0 rgba(58, 52, 45, 0.18);
+  transform: rotate(-2deg);
+  margin-bottom: 14px !important;
 }
 
 .auth-dialog h2,
 .auth-dialog .auth-title,
+#authTitle {
+  font-family: var(--hand) !important;
+  font-weight: 600 !important;
+  color: var(--ink) !important;
+  background: linear-gradient(transparent 62%, rgba(247, 221, 122, 0.7) 62%);
+  display: table;
+  padding: 0 4px;
+  margin-top: 4px !important;
+}
+
 .auth-dialog label,
 .auth-dialog .auth-note,
 .auth-dialog .auth-info,
 .auth-dialog .auth-remember span,
 .auth-dialog .auth-divider {
-  color: #e7eef2 !important;
+  color: var(--ink-soft) !important;
+}
+
+.auth-dialog .auth-note {
+  font-weight: 500 !important;
+}
+
+.auth-dialog .auth-divider::before,
+.auth-dialog .auth-divider::after {
+  background: none !important;
+  border-top: 1.5px dashed #c9bca4 !important;
+  height: 0 !important;
 }
 
 .auth-dialog .auth-link {
-  color: #f7dd7a !important;
+  color: var(--ink) !important;
+  text-decoration: none !important;
+  background: linear-gradient(transparent 60%, rgba(247, 221, 122, 0.7) 60%);
 }
 
+/* 入力欄：手描きの線で囲んだ白い紙 */
 .auth-dialog input[type="email"],
 .auth-dialog input[type="password"],
 .auth-dialog input[type="text"] {
-  background: var(--paper) !important;
-  border: 0 !important;
-  border-radius: 2px !important;
-}
-
-.auth-google-btn {
-  background: var(--paper) !important;
-  border: 0 !important;
-  border-radius: 2px !important;
+  background: var(--sheet, #fffdf8) !important;
+  border: 1.6px solid var(--pencil, #3a342d) !important;
+  border-radius: 12px 225px 10px 255px / 255px 10px 225px 12px !important;
+  box-shadow: none !important;
   color: var(--ink) !important;
 }
 
+.auth-dialog input[type="email"]:focus,
+.auth-dialog input[type="password"]:focus,
+.auth-dialog input[type="text"]:focus {
+  outline: none !important;
+  box-shadow: 3px 3px 0 var(--marker) !important;
+}
+
+.auth-dialog input::placeholder {
+  color: #b9ab92 !important;
+}
+
+/* Googleで続ける：手描きの枠 */
+.auth-google-btn {
+  background: var(--sheet, #fffdf8) !important;
+  border: 1.6px solid var(--pencil, #3a342d) !important;
+  border-radius: 255px 12px 225px 10px / 10px 225px 12px 255px !important;
+  box-shadow: 2px 3px 0 rgba(58, 52, 45, 0.16) !important;
+  color: var(--ink) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-google-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 3px 4px 0 var(--marker) !important;
+}
+
+/* ログイン／新規登録：選んでいる方に蛍光ペン */
 .auth-tabs {
-  background: rgba(0,0,0,0.18) !important;
-  border-radius: 2px !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  border-bottom: 1.6px solid var(--pencil, #3a342d) !important;
+  padding: 0 !important;
 }
 
 .auth-tab {
-  color: #c9d3d8 !important;
-  border-radius: 2px !important;
+  color: var(--ink-faint) !important;
+  border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
 }
@@ -1538,13 +1606,36 @@ input[type="range"] {
 .auth-tab[aria-selected="true"],
 .auth-tab.is-active,
 .auth-tab.active {
-  background: var(--paper) !important;
+  background: linear-gradient(transparent 55%, var(--marker) 55% 90%, transparent 90%) !important;
   color: var(--ink) !important;
 }
 
+.auth-dialog input[type="checkbox"] {
+  accent-color: var(--ink);
+}
+
+/* ログインする：赤ペンのはんこ風のボタン */
 #authSubmitBtn {
   background: var(--pen-red) !important;
   color: #fff !important;
+  border: 1.6px solid var(--pencil, #3a342d) !important;
+  border-radius: 255px 12px 225px 10px / 10px 225px 12px 255px !important;
+  box-shadow: 3px 4px 0 rgba(58, 52, 45, 0.2) !important;
+  transition: transform 0.15s ease;
+}
+
+#authSubmitBtn:hover {
+  transform: translateY(-1px);
+}
+
+@media (max-width: 520px) {
+  .auth-dialog {
+    padding: 46px 22px 24px !important;
+  }
+
+  .auth-dialog::after {
+    right: -8px;
+  }
 }
 
 /* ---------- 文字の書式の帯・トースト ---------- */

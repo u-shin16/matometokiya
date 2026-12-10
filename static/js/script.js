@@ -16932,7 +16932,12 @@ if (auth) {
     authFlowInProgress = true;
     try {
       await applyAuthPersistence();
-      await auth.signInWithRedirect(createGoogleAuthProvider());
+      // 手元（localhost）ではリダイレクトから戻ったときにログイン状態を受け取れないため、小窓で行う
+      if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+        await auth.signInWithPopup(createGoogleAuthProvider());
+      } else {
+        await auth.signInWithRedirect(createGoogleAuthProvider());
+      }
       // ここから先はGoogleのメールが検証済みなので、確認メール待ち画面には行かず
       // onAuthStateChangedが通常のアプリ起動フローへ進める。
     } catch (err) {
