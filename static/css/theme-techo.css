@@ -2524,3 +2524,9 @@ input[type="range"] {
     display: none !important;
   }
 }
+
+/* 隠しているボタン（共同作業中の人のアイコンなど）は、アイコン表示の指定より優先して隠す */
+.note-head button[hidden],
+.mindmap-head button[hidden] {
+  display: none !important;
+}
