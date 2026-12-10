@@ -2530,3 +2530,96 @@ input[type="range"] {
 .mindmap-head button[hidden] {
   display: none !important;
 }
+
+/* スマホのマインドマップの上の帯も、メモ画面と同じくアイコンだけ・1列に（2026-12-10）
+   以前は文字が縦に折れて読めなかった */
+@media (max-width: 860px) {
+  .mindmap-head {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none;
+    gap: 2px !important;
+    padding: 6px 10px !important;
+  }
+
+  .mindmap-head::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mindmap-head > * {
+    flex-wrap: nowrap !important;
+    flex: 0 0 auto !important;
+  }
+
+  .mindmap-head .mindmap-tool-btn .btn-label,
+  .mindmap-head .mindmap-switch-btn .btn-label {
+    display: none !important;
+  }
+
+  .mindmap-head .mindmap-tool-btn,
+  .mindmap-head .mindmap-switch-btn {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    font-size: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    background-image: none !important;
+  }
+
+  .mindmap-head .mindmap-tool-btn::before,
+  .mindmap-head .mindmap-switch-btn::before {
+    content: "";
+    width: 22px;
+    height: 22px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+  }
+
+  .mindmap-head .mindmap-switch-btn {
+    background-color: var(--marker) !important;
+    border: 1.6px solid var(--pencil, #3a342d) !important;
+    border-radius: 2px !important;
+    transform: rotate(-3deg);
+  }
+
+  .mindmap-head .mindmap-tool-btn[aria-pressed="true"],
+  .mindmap-head .mindmap-tool-btn[aria-expanded="true"] {
+    background: rgba(247, 221, 122, 0.7) !important;
+    border-radius: 8px !important;
+  }
+
+  .mindmap-head .mindmap-tool-btn:disabled::before {
+    opacity: 0.35;
+  }
+  #mindMapClose::before { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%233a342d%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M6%203.5h9l3.5%203.5v13.5H6z%27/%3E%3Cpath%20d=%27M9%2010h6.5M9%2013.5h6.5M9%2017h4%27/%3E%3C/svg%3E"); }
+  #mindMapListBtn::before { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%233a342d%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Crect%20x=%273.5%27%20y=%274%27%20width=%277.5%27%20height=%277%27%20rx=%271%27/%3E%3Crect%20x=%2713%27%20y=%274%27%20width=%277.5%27%20height=%277%27%20rx=%271%27/%3E%3Crect%20x=%273.5%27%20y=%2713%27%20width=%277.5%27%20height=%277%27%20rx=%271%27/%3E%3Crect%20x=%2713%27%20y=%2713%27%20width=%277.5%27%20height=%277%27%20rx=%271%27/%3E%3C/svg%3E"); }
+  #mindMapAiBtn::before { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%233a342d%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M12%203.5l1.6%204.9%204.9%201.6-4.9%201.6L12%2016.5l-1.6-4.9L5.5%2010l4.9-1.6z%27/%3E%3Cpath%20d=%27M18.5%2015.5l.7%202%202%20.7-2%20.7-.7%202-.7-2-2-.7%202-.7z%27/%3E%3C/svg%3E"); }
+  #mindMapSettingsBtn::before { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%233a342d%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle%20cx=%2712%27%20cy=%2712%27%20r=%273%27/%3E%3Cpath%20d=%27M12%202.8v2.6M12%2018.6v2.6M2.8%2012h2.6M18.6%2012h2.6M5.5%205.5l1.8%201.8M16.7%2016.7l1.8%201.8M5.5%2018.5l1.8-1.8M16.7%207.3l1.8-1.8%27/%3E%3C/svg%3E"); }
+  #mindMapManageBtn::before { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%233a342d%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle%20cx=%2712%27%20cy=%2712%27%20r=%278.5%27/%3E%3Cpath%20d=%27M12%2011v5.5%27/%3E%3Cpath%20d=%27M12%207.6h.01%27%20stroke-width=%272.6%27/%3E%3C/svg%3E"); }
+  #mindMapNodeSettingsBtn::before { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%233a342d%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Crect%20x=%274%27%20y=%276.5%27%20width=%2716%27%20height=%2711%27%20rx=%271.5%27%20transform=%27rotate%28-3%2012%2012%29%27/%3E%3Cpath%20d=%27M8%2011.5h8M8%2014.5h5%27/%3E%3C/svg%3E"); }
+  #mindMapUndoBtn::before { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%233a342d%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath%20d=%27M9%208H15a5%205%200%200%201%200%2010h-4%27/%3E%3Cpath%20d=%27M11.5%204.5%208%208l3.5%203.5%27/%3E%3C/svg%3E"); }
+  #mindMapCollabStatusBtn::before { background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%233a342d%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Ccircle%20cx=%279%27%20cy=%278.5%27%20r=%273%27/%3E%3Cpath%20d=%27M3.5%2019c.6-3.3%202.8-5%205.5-5s4.9%201.7%205.5%205%27/%3E%3Ccircle%20cx=%2716.5%27%20cy=%279%27%20r=%272.4%27/%3E%3Cpath%20d=%27M15.5%2014.1c2.6-.3%204.6%201.3%205%204.4%27/%3E%3C/svg%3E"); }
+}
+
+/* スマホのゴミ箱など：題名が折れて「閉じる」が潰れないように */
+@media (max-width: 520px) {
+  .mindmap-node-settings-head,
+  .templates-head,
+  .trash-head {
+    flex-wrap: wrap !important;
+    row-gap: 8px;
+  }
+
+  .mindmap-node-settings-head h2,
+  .templates-head h2,
+  .trash-head h2,
+  .templates-head .templates-title {
+    white-space: nowrap;
+  }
+}
