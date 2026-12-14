@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import shutil
+import sys
 import threading
 import time
 import urllib.error
@@ -584,22 +585,18 @@ def _authenticate_todo_api_request(token_hash_env: str, token_type: str):
 
     try:
         user_uid = _lookup_user_token_uid(presented_hash, token_type)
-    except Exception:
+    except Exception as error:
         app.logger.exception("Todo APIのトークン確認に失敗しました。")
-        return None, (
-            jsonify(error="トークンの確認に失敗しました。"),
-            502,
-            {"Cache-Control": "no-store"},
-        )
+        return None, _token_check_failed_response(error)
 
     if user_uid:
         # /mcp と同じく、有料プランの確認をする（REST APIを直接呼んで抜けられないように）。
         # 課金の設定が無いうちは claude_connect_allowed は常に True なので、今までと変わらない。
         try:
             allowed = claude_connect_allowed(user_uid)
-        except Exception:
+        except Exception as error:
             app.logger.exception("Todo APIのプラン確認に失敗しました。")
-            return None, (jsonify(error="トークンの確認に失敗しました。"), 502, {"Cache-Control": "no-store"})
+            return None, _token_check_failed_response(error)
         if not allowed:
             return None, (jsonify(error=CLAUDE_PLAN_REQUIRED_MESSAGE), 402, {"Cache-Control": "no-store"})
         return user_uid, None
@@ -827,6 +824,32 @@ _user_notes_cache: dict[str, tuple[float, list[tuple[str, dict]]]] = {}
 _user_notes_cache_lock = threading.Lock()
 
 
+FIRESTORE_QUOTA_MESSAGE = "今日のデータの読み込み上限に達しました。日本時間の17時ごろに元に戻ります。"
+
+
+def _is_firestore_quota_error(error: BaseException) -> bool:
+    """Firestoreの無料プランの1日の上限（429 Quota exceeded）に当たったか。"""
+    try:
+        from google.api_core.exceptions import ResourceExhausted
+    except Exception:  # pragma: no cover
+        return False
+    return isinstance(error, ResourceExhausted)
+
+
+def _token_check_failed_response(error: BaseException):
+    """トークン確認でFirestoreを読めなかったときの返事。上限なら、そうと分かる言葉で返す。"""
+    if _is_firestore_quota_error(error):
+        return jsonify(error=FIRESTORE_QUOTA_MESSAGE), 503, {"Cache-Control": "no-store", "Retry-After": "3600"}
+    return jsonify(error="トークンの確認に失敗しました。"), 502, {"Cache-Control": "no-store"}
+
+
+def _log_firestore_reads(kind: str, count: int) -> None:
+    """Firestoreから読んだメモの件数を記録に残す（1件＝読み取り1回）。
+    1日にどこで何回使ったかを `journalctl -u memo | grep FIRESTORE_READS` で数えられるようにする。"""
+    # app.loggerの既定はWARNING以上しか出ないので、標準エラーへ直接書く（journalに残る）
+    print(f"FIRESTORE_READS kind={kind} count={count}", file=sys.stderr, flush=True)
+
+
 def _user_note_documents(uid: str) -> list[tuple[str, dict]]:
     """この人の全メモ（ゴミ箱の中も含む）を (ID, 中身) の組で返す。60秒は前の結果を使い回す。"""
     now = time.monotonic()
@@ -837,6 +860,7 @@ def _user_note_documents(uid: str) -> list[tuple[str, dict]]:
     else:
         notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
         documents = [(doc.id, doc.to_dict() or {}) for doc in notes_ref.stream()]
+        _log_firestore_reads("all_notes", len(documents))
         with _user_notes_cache_lock:
             _user_notes_cache[uid] = (now, documents)
     # 呼び出し側が中身を書き換えても、使い回す元が変わらないように写しを渡す
@@ -886,7 +910,68 @@ def _todo_note_documents(uid: str, note_ids: list[str]) -> list[tuple[str, dict]
         for child in notes_ref.where(filter=FieldFilter("parent_id", "==", note_id)).stream():
             found.setdefault(child.id, child.to_dict() or {})
 
+    _log_firestore_reads("todo_notes", len(found))
     return list(found.items())
+
+
+def _subtree_note_documents(uid: str, root_id: str) -> list[tuple[str, dict]]:
+    """指定メモとその子孫（ゴミ箱の中は除く）と、置き場所を出すための祖先だけを読む。
+    全メモは読まない。読む回数は、そのメモの下にある件数と階層の深さで決まる。"""
+    from google.cloud.firestore_v1.base_query import FieldFilter
+
+    notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
+    found: dict[str, dict] = {}
+    reads = 0
+
+    snapshot = notes_ref.document(root_id).get()
+    reads += 1
+    root = (snapshot.to_dict() or {}) if snapshot.exists else None
+    if root is None or root.get("deleted"):
+        _log_firestore_reads("subtree", reads)
+        return []
+    found[root_id] = root
+
+    # 祖先（置き場所の表示用）
+    current = root.get("parent_id")
+    seen = {root_id}
+    while current and str(current) not in seen:
+        current = str(current)
+        seen.add(current)
+        parent_snapshot = notes_ref.document(current).get()
+        reads += 1
+        if not parent_snapshot.exists:
+            break
+        parent = parent_snapshot.to_dict() or {}
+        found[current] = parent
+        current = parent.get("parent_id")
+
+    # 子孫（ゴミ箱に入ったメモの下はたどらない。全メモから選ぶ今までの動きと同じ）
+    queue = [root_id]
+    visited = {root_id}
+    while queue:
+        parent_id = queue.pop()
+        for child in notes_ref.where(filter=FieldFilter("parent_id", "==", parent_id)).stream():
+            reads += 1
+            data = child.to_dict() or {}
+            if data.get("deleted") or child.id in visited:
+                continue
+            visited.add(child.id)
+            found[child.id] = data
+            queue.append(child.id)
+        reads += 1  # 問い合わせ1回ごとに、結果が0件でも1回分かかる
+
+    _log_firestore_reads("subtree", reads)
+    return list(found.items())
+
+
+def subtree_notes_for_mcp(uid: str, arguments: dict, include_locked: bool) -> list[dict] | None:
+    """list_notes で note_id が指定されていて、使い回せる全メモも無いときは、そのメモの下だけを
+    読んで返す。それ以外はNone（呼び出し側が全メモを使う）。"""
+    root_id = str((arguments or {}).get("note_id") or "").strip()
+    if not root_id or _cached_user_note_documents(uid) is not None:
+        return None
+    documents = [(doc_id, data) for doc_id, data in _subtree_note_documents(uid, root_id) if not data.get("deleted")]
+    return build_all_notes_payload(documents, include_locked)
 
 
 def fetch_incomplete_todos_for_uid(
@@ -1659,6 +1744,16 @@ def keyword_page(slug):
     return render_template(page["template"], keyword=page["keyword"])
 
 
+from google.api_core.exceptions import ResourceExhausted as _FirestoreResourceExhausted
+
+
+@app.errorhandler(_FirestoreResourceExhausted)
+def firestore_quota_exceeded(_error):
+    """Firestoreの1日の上限で止まったときは、壊れたように見せず、いつ戻るかを返す。"""
+    app.logger.error("Firestoreの1日の読み取り上限に達しました。")
+    return jsonify(error=FIRESTORE_QUOTA_MESSAGE), 503, {"Retry-After": "3600"}
+
+
 @app.errorhandler(413)
 def request_too_large(_error):
     return jsonify(error="ファイルサイズは10MB以下にしてください。"), 413
@@ -2114,9 +2209,9 @@ def authenticate_mcp_request():
         uid = _lookup_user_token_uid(presented_hash, _API_TOKEN_TYPE_READ)
         if uid:
             return uid, False, None
-    except Exception:
+    except Exception as error:
         app.logger.exception("MCPのトークン確認に失敗しました。")
-        return None, False, (jsonify(error="トークンの確認に失敗しました。"), 502, {"Cache-Control": "no-store"})
+        return None, False, _token_check_failed_response(error)
 
     return None, False, _mcp_unauthorized(_CLAUDE_RECONNECT_HINT)
 
@@ -2219,7 +2314,10 @@ def run_mcp_tool(uid: str, can_write: bool, name: str, arguments: dict):
 
     if name == "list_notes":
         include_locked = get_claude_include_locked_notes(uid)
-        notes = filter_notes_for_mcp(fetch_all_notes_for_uid(uid, include_locked), arguments or {})
+        notes = subtree_notes_for_mcp(uid, arguments or {}, include_locked)
+        if notes is None:
+            notes = fetch_all_notes_for_uid(uid, include_locked)
+        notes = filter_notes_for_mcp(notes, arguments or {})
         return json.dumps({"count": len(notes), "notes": notes}, ensure_ascii=False)
 
     if name == "list_todos":
@@ -2357,10 +2455,11 @@ def handle_mcp_message(uid: str, can_write: bool, message):
                 "content": [{"type": "text", "text": str(error)}],
                 "isError": True,
             })
-        except Exception:
+        except Exception as error:
             app.logger.exception("MCPツールの実行に失敗しました。")
+            message = FIRESTORE_QUOTA_MESSAGE if _is_firestore_quota_error(error) else "処理に失敗しました。時間をおいて試してください。"
             return _mcp_result(request_id, {
-                "content": [{"type": "text", "text": "処理に失敗しました。時間をおいて試してください。"}],
+                "content": [{"type": "text", "text": message}],
                 "isError": True,
             })
         return _mcp_result(request_id, {"content": [{"type": "text", "text": text}], "isError": False})
@@ -3403,7 +3502,10 @@ def run_assistant_tool(uid: str, name: str, arguments: dict, actions: list) -> s
         raise McpToolError(f"未知のツールです: {name}")
 
     if name == "list_notes":
-        notes = filter_notes_for_mcp(fetch_all_notes_for_uid(uid, include_locked=False), arguments or {})
+        notes = subtree_notes_for_mcp(uid, arguments or {}, include_locked=False)
+        if notes is None:
+            notes = fetch_all_notes_for_uid(uid, include_locked=False)
+        notes = filter_notes_for_mcp(notes, arguments or {})
         return json.dumps({"count": len(notes), "notes": notes}, ensure_ascii=False)
 
     if name == "list_todos":

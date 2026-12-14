@@ -1056,7 +1056,14 @@ function downloadMindMapAsPdf() {
 // ── /ダウンロードユーティリティ ────────────────────────────
 
 let toastTimer = null;
+// Firestoreの無料プランの1日の上限で止まったとき、英語の「Quota exceeded.」のまま出さない
+const FIRESTORE_QUOTA_MESSAGE = "今日のデータの読み込み上限に達しました。日本時間の17時ごろに元に戻ります。";
+
 function showToast(message, duration = 2600) {
+  if (/quota exceeded|resource[-_ ]exhausted/i.test(String(message || ""))) {
+    message = FIRESTORE_QUOTA_MESSAGE;
+    duration = Math.max(duration, 8000);
+  }
   els.toast.textContent = message;
   els.toast.classList.add("show");
   clearTimeout(toastTimer);

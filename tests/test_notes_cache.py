@@ -132,6 +132,46 @@ class NotesCacheTests(unittest.TestCase):
         self.assertEqual(notes.get_calls, 0)
         self.assertEqual(result[0]["path"], ["制作", "まとめときや"])
 
+    def test_list_notes_with_note_id_reads_only_subtree(self):
+        notes = _NotesCollection(dict(NOTES))
+        with patch.object(app_module, "get_firestore_client", return_value=_client_with(notes)):
+            result = app_module.subtree_notes_for_mcp("u1", {"note_id": "app"}, include_locked=False)
+            result = app_module.filter_notes_for_mcp(result, {"note_id": "app"})
+        self.assertEqual(notes.stream_calls, 0)
+        self.assertEqual({n["id"] for n in result}, {"app", "todo-note", "child"})
+        by_id = {n["id"]: n for n in result}
+        self.assertEqual(by_id["child"]["path"], ["制作", "まとめときや", "直すこと"])
+
+    def test_subtree_skips_deleted_branch(self):
+        data = dict(NOTES)
+        data["todo-note"] = dict(NOTES["todo-note"], deleted=True)
+        notes = _NotesCollection(data)
+        with patch.object(app_module, "get_firestore_client", return_value=_client_with(notes)):
+            result = app_module.subtree_notes_for_mcp("u1", {"note_id": "app"}, include_locked=False)
+            result = app_module.filter_notes_for_mcp(result, {"note_id": "app"})
+        self.assertEqual({n["id"] for n in result}, {"app"})
+
+    def test_list_notes_with_note_id_uses_cache_when_warm(self):
+        notes = _NotesCollection(dict(NOTES))
+        with patch.object(app_module, "get_firestore_client", return_value=_client_with(notes)):
+            app_module._user_note_documents("u1")
+            self.assertIsNone(app_module.subtree_notes_for_mcp("u1", {"note_id": "app"}, include_locked=False))
+
+
+class FirestoreQuotaTests(unittest.TestCase):
+    def test_token_check_quota_returns_503_with_message(self):
+        from google.api_core.exceptions import ResourceExhausted
+
+        with app_module.app.test_request_context():
+            body, status, headers = app_module._token_check_failed_response(ResourceExhausted("Quota exceeded."))
+        self.assertEqual(status, 503)
+        self.assertIn("17時", body.get_json()["error"])
+
+    def test_other_errors_keep_502(self):
+        with app_module.app.test_request_context():
+            body, status, _ = app_module._token_check_failed_response(RuntimeError("x"))
+        self.assertEqual(status, 502)
+
 
 if __name__ == "__main__":
     unittest.main()
