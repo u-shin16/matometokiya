@@ -499,6 +499,11 @@ const storage = (window.FIREBASE_READY && typeof firebase !== "undefined") ? fir
 // ロングポーリングへの自動切り替えを有効にし、初回読み込みが固まって
 // 見える時間を短縮する。Wi-Fi等の通常環境ではWebChannelのまま動作する。
 if (db) db.settings({ experimentalAutoDetectLongPolling: true });
+// 一度読んだメモをこの端末に取っておき、開き直したときは変わった分だけを読む。
+// 開くたびに全メモを読むと、メモの数だけFirestoreの読み取り回数を使う
+// （2026-12-14に無料プランの1日5万回を使い切って止まった）。
+// 使えないブラウザ（プライベートモードなど）では、今までどおり毎回読むだけ。
+if (db) db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
 if (auth) auth.languageCode = "ja";
 
 const STORAGE_ENABLED = Boolean(storage && window.firebaseConfig?.storageBucket);
@@ -16999,7 +17004,13 @@ async function handleLogout() {
   closeNoteLockPrompt(false);
   try {
     await auth.signOut();
-  } catch (e) { showToast(translateAuthError(e)); }
+  } catch (e) { showToast(translateAuthError(e)); return; }
+  // 端末に取っておいたメモを、ログアウトのときに消す（共用の端末に残さない）。
+  try {
+    await db.terminate();
+    await db.clearPersistence();
+  } catch (_) {}
+  location.reload();
 }
 
 async function handleDeleteAccount(e) {

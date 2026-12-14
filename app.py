@@ -8,6 +8,8 @@ import os
 import re
 import secrets
 import shutil
+import threading
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -816,6 +818,77 @@ def build_incomplete_todo_payload(
     )
 
 
+# 全メモを読む処理は、メモの数だけFirestoreの読み取り回数を使う。無料プランは1日5万回で、
+# 2026-12-14にこれを使い切って止まった。Claude連携は一覧・Todo・作成を続けて呼ぶので、
+# 同じ人の全メモは短い間だけ使い回す。サーバー側で書き込んだら、その人の分を捨てる。
+# アプリ画面からの書き込みはここを通らないので、最大でこの秒数だけ古い結果になることがある。
+_USER_NOTES_CACHE_SECONDS = 60
+_user_notes_cache: dict[str, tuple[float, list[tuple[str, dict]]]] = {}
+_user_notes_cache_lock = threading.Lock()
+
+
+def _user_note_documents(uid: str) -> list[tuple[str, dict]]:
+    """この人の全メモ（ゴミ箱の中も含む）を (ID, 中身) の組で返す。60秒は前の結果を使い回す。"""
+    now = time.monotonic()
+    with _user_notes_cache_lock:
+        cached = _user_notes_cache.get(uid)
+    if cached is not None and now - cached[0] < _USER_NOTES_CACHE_SECONDS:
+        documents = cached[1]
+    else:
+        notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
+        documents = [(doc.id, doc.to_dict() or {}) for doc in notes_ref.stream()]
+        with _user_notes_cache_lock:
+            _user_notes_cache[uid] = (now, documents)
+    # 呼び出し側が中身を書き換えても、使い回す元が変わらないように写しを渡す
+    return [(doc_id, dict(data)) for doc_id, data in documents]
+
+
+def _forget_user_notes_cache(uid: str) -> None:
+    with _user_notes_cache_lock:
+        _user_notes_cache.pop(uid, None)
+
+
+def _cached_user_note_documents(uid: str) -> list[tuple[str, dict]] | None:
+    """使い回せる全メモがあれば返す。無ければNone（Firestoreは読まない）。"""
+    with _user_notes_cache_lock:
+        cached = _user_notes_cache.get(uid)
+    if cached is None or time.monotonic() - cached[0] >= _USER_NOTES_CACHE_SECONDS:
+        return None
+    return [(doc_id, dict(data)) for doc_id, data in cached[1]]
+
+
+def _todo_note_documents(uid: str, note_ids: list[str]) -> list[tuple[str, dict]]:
+    """Todoに付いたメモと、その祖先・直下の子メモだけを読む（全メモは読まない）。"""
+    from google.cloud.firestore_v1.base_query import FieldFilter
+
+    notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
+    found: dict[str, dict] = {}
+
+    def load(note_id: str) -> dict | None:
+        if note_id in found:
+            return found[note_id]
+        snapshot = notes_ref.document(note_id).get()
+        data = (snapshot.to_dict() or {}) if snapshot.exists else None
+        if data is not None:
+            found[note_id] = data
+        return data
+
+    for note_id in note_ids:
+        current_id = note_id
+        seen: set[str] = set()
+        while current_id and current_id not in seen:
+            seen.add(current_id)
+            data = load(current_id)
+            if data is None:
+                break
+            parent_id = data.get("parent_id")
+            current_id = str(parent_id) if parent_id else ""
+        for child in notes_ref.where(filter=FieldFilter("parent_id", "==", note_id)).stream():
+            found.setdefault(child.id, child.to_dict() or {})
+
+    return list(found.items())
+
+
 def fetch_incomplete_todos_for_uid(
     uid: str, project: str | None = None, include_locked: bool = False
 ) -> list[dict]:
@@ -831,11 +904,11 @@ def fetch_incomplete_todos_for_uid(
     if not todo_documents:
         return []
 
-    note_documents = [
-        (document.id, data)
-        for document in user_ref.collection("notes").stream()
-        if not (data := document.to_dict() or {}).get("deleted")
-    ]
+    documents = _cached_user_note_documents(uid)
+    if documents is None:
+        note_ids = sorted({str(data.get("note_id")) for _, data in todo_documents if data.get("note_id")})
+        documents = _todo_note_documents(uid, note_ids)
+    note_documents = [(doc_id, data) for doc_id, data in documents if not data.get("deleted")]
     return build_incomplete_todo_payload(todo_documents, note_documents, project, include_locked)
 
 
@@ -881,12 +954,7 @@ def build_all_notes_payload(
 def fetch_all_notes_for_uid(uid: str, include_locked: bool = False) -> list[dict]:
     """このユーザーの全メモを、階層の浅い順に並べて返す（要約などClaude Code側での
     全量把握のための読み取り専用API向け。Todo取得APIと同じ読み取り用トークンを使う）。"""
-    user_ref = get_firestore_client().collection("users").document(uid)
-    note_documents = [
-        (document.id, data)
-        for document in user_ref.collection("notes").stream()
-        if not (data := document.to_dict() or {}).get("deleted")
-    ]
+    note_documents = [(doc_id, data) for doc_id, data in _user_note_documents(uid) if not data.get("deleted")]
     return build_all_notes_payload(note_documents, include_locked)
 
 
@@ -896,10 +964,8 @@ def _note_ref(uid: str, note_id: str):
 
 def _next_order_for_new_note(uid: str, parent_id: str | None) -> int:
     """アプリ画面のnextOrderForNewNote()と同じ規則（末尾の兄弟 + 1000）で並び順を決める。"""
-    notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
     max_order = None
-    for doc in notes_ref.stream():
-        data = doc.to_dict() or {}
+    for _, data in _user_note_documents(uid):
         if data.get("deleted") or data.get("parent_id") != parent_id:
             continue
         order = data.get("order")
@@ -937,6 +1003,7 @@ def create_note_for_uid(
         "order": _next_order_for_new_note(uid, parent_id),
     }
     _note_ref(uid, note_id).set(note)
+    _forget_user_notes_cache(uid)
     return note
 
 
@@ -965,6 +1032,7 @@ def update_note_for_uid(
         updates["checked"] = bool(checked)
         updates["checked_at"] = datetime.now(timezone.utc).isoformat() if checked else None
     ref.update(updates)
+    _forget_user_notes_cache(uid)
     data.update(updates)
     data["id"] = note_id
     return data
@@ -972,13 +1040,11 @@ def update_note_for_uid(
 
 def _collect_note_subtree_ids(uid: str, note_id: str) -> list[str]:
     """指定メモとその子孫（削除済みを除く）のIDを全て集める。"""
-    notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
     children_by_parent: dict[str | None, list[str]] = {}
-    for doc in notes_ref.stream():
-        data = doc.to_dict() or {}
+    for doc_id, data in _user_note_documents(uid):
         if data.get("deleted"):
             continue
-        children_by_parent.setdefault(data.get("parent_id"), []).append(doc.id)
+        children_by_parent.setdefault(data.get("parent_id"), []).append(doc_id)
 
     ids = []
     stack = [note_id]
@@ -992,16 +1058,14 @@ def _collect_note_subtree_ids(uid: str, note_id: str) -> list[str]:
 def subtree_has_locked_note(uid: str, note_id: str) -> bool:
     """指定メモの子孫（削除済みを除く）に鍵付きメモがあるか。
     親を消すと子孫もまとめてゴミ箱へ入るので、鍵付きの子孫がいれば止めるのに使う。"""
-    notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
     children_by_parent: dict[str | None, list[str]] = {}
     locked_ids: set[str] = set()
-    for doc in notes_ref.stream():
-        data = doc.to_dict() or {}
+    for doc_id, data in _user_note_documents(uid):
         if data.get("deleted"):
             continue
-        children_by_parent.setdefault(data.get("parent_id"), []).append(doc.id)
+        children_by_parent.setdefault(data.get("parent_id"), []).append(doc_id)
         if data.get("locked"):
-            locked_ids.add(doc.id)
+            locked_ids.add(doc_id)
 
     stack = list(children_by_parent.get(note_id, []))
     seen: set[str] = set()
@@ -1053,6 +1117,7 @@ def move_note_for_uid(uid: str, note_id: str, new_parent_id: str | None) -> dict
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     ref.update(updates)
+    _forget_user_notes_cache(uid)
     data.update(updates)
     data["id"] = note_id
     return data
@@ -1074,6 +1139,7 @@ def delete_note_for_uid(uid: str, note_id: str) -> bool:
     for doc_id in ids:
         batch.update(notes_ref.document(doc_id), {"deleted": True, "deleted_at": now})
     batch.commit()
+    _forget_user_notes_cache(uid)
     return True
 
 
@@ -1112,6 +1178,7 @@ def mark_todo_done_for_uid(uid: str, todo_id: str) -> bool:
                 "checked": True,
                 "checked_at": datetime.now(timezone.utc).isoformat(),
             })
+            _forget_user_notes_cache(uid)
     return True
 
 
@@ -3300,12 +3367,7 @@ def analyze_unneeded_notes(notes_by_id: dict[str, dict], now: datetime | None = 
 
 
 def find_unneeded_notes_for_uid(uid: str) -> dict:
-    notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
-    notes_by_id = {
-        doc.id: data
-        for doc in notes_ref.stream()
-        if not (data := doc.to_dict() or {}).get("deleted")
-    }
+    notes_by_id = {doc_id: data for doc_id, data in _user_note_documents(uid) if not data.get("deleted")}
     return analyze_unneeded_notes(notes_by_id)
 
 
