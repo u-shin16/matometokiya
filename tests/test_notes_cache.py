@@ -157,6 +157,22 @@ class NotesCacheTests(unittest.TestCase):
             app_module._user_note_documents("u1")
             self.assertIsNone(app_module.subtree_notes_for_mcp("u1", {"note_id": "app"}, include_locked=False))
 
+    def test_next_order_reads_only_siblings_when_cache_is_cold(self):
+        notes = _NotesCollection(dict(NOTES))
+        with patch.object(app_module, "get_firestore_client", return_value=_client_with(notes)):
+            order = app_module._next_order_for_new_note("u1", "root")
+        self.assertEqual(notes.stream_calls, 0)
+        self.assertEqual(notes.where_calls, 1)
+        self.assertEqual(order, 3000)  # 兄弟の最大2000 + 1000
+
+    def test_next_order_uses_cache_when_warm(self):
+        notes = _NotesCollection(dict(NOTES))
+        with patch.object(app_module, "get_firestore_client", return_value=_client_with(notes)):
+            app_module._user_note_documents("u1")
+            order = app_module._next_order_for_new_note("u1", "root")
+        self.assertEqual(notes.where_calls, 0)
+        self.assertEqual(order, 3000)
+
 
 class FirestoreQuotaTests(unittest.TestCase):
     def test_token_check_quota_returns_503_with_message(self):

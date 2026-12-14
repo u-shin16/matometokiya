@@ -1048,9 +1048,20 @@ def _note_ref(uid: str, note_id: str):
 
 
 def _next_order_for_new_note(uid: str, parent_id: str | None) -> int:
-    """アプリ画面のnextOrderForNewNote()と同じ規則（末尾の兄弟 + 1000）で並び順を決める。"""
+    """アプリ画面のnextOrderForNewNote()と同じ規則（末尾の兄弟 + 1000）で並び順を決める。
+    全メモの使い回しがあればそれを使い、無ければ同じ親の下のメモだけを読む。"""
+    documents = _cached_user_note_documents(uid)
+    if documents is None:
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        notes_ref = get_firestore_client().collection("users").document(uid).collection("notes")
+        documents = [
+            (doc.id, doc.to_dict() or {})
+            for doc in notes_ref.where(filter=FieldFilter("parent_id", "==", parent_id)).stream()
+        ]
+        _log_firestore_reads("siblings", max(len(documents), 1))
     max_order = None
-    for _, data in _user_note_documents(uid):
+    for _, data in documents:
         if data.get("deleted") or data.get("parent_id") != parent_id:
             continue
         order = data.get("order")
